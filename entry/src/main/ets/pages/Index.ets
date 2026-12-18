@@ -182,6 +182,15 @@ struct Index {
     const ns: GraphNode[] = f.nodes.slice();
     for (let i = 0; i < ns.length; i++) {
       ns[i].runState = '';
+      // Migration (hm6): the old demo flow shipped with an English sample prompt prefilled
+      // ("a lovely cat holding a sign that says Nightmare"). Clear it so the box shows the
+      // Chinese example placeholder instead of a mysterious English sentence.
+      if (ns[i].type === 'core.prompt') {
+        const pdef: NodeDef | undefined = Catalog.get(ns[i].type);
+        if (pdef !== undefined && ns[i].get(pdef, 'prompt') === 'a lovely cat holding a sign that says Nightmare') {
+          ns[i].set('prompt', '');
+        }
+      }
     }
     this.nodes = ns;
     this.edges = f.edges.slice();
@@ -1551,6 +1560,30 @@ struct Index {
         .borderRadius(8)
       }
 
+      if (node.type === 'core.prompt' && !this.settings.useBackend) {
+        Column({ space: 5 }) {
+          Text('这是给 AI 的文字描述（提示词），本地渲染用不到 / Not used in Local mode')
+            .fontSize(11)
+            .fontColor('#93A0C8')
+            .width('100%')
+          Text('「AI 提示词」就是你想让 AI 画什么，用一句话写下来（中文英文都行）。本地图像节点（缩放/裁剪/调色…）不需要它；' +
+            '只有切到「后端渲染」、画布里有扩散采样等模型节点时才会读取这里的内容。')
+            .fontSize(10)
+            .fontColor('#7C88B4')
+            .lineHeight(15)
+            .width('100%')
+          Text('A prompt is simply a plain-text description of the image you want. Only backend model nodes read it.')
+            .fontSize(10)
+            .fontColor('#66739C')
+            .lineHeight(15)
+            .width('100%')
+        }
+        .width('100%')
+        .padding(8)
+        .backgroundColor('#181C33')
+        .borderRadius(8)
+      }
+
       Scroll() {
         Column({ space: 2 }) {
           ForEach((Catalog.get(node.type) as NodeDef).widgets, (w: WidgetDef) => {
@@ -1650,8 +1683,12 @@ struct Index {
           .fontColor('#AEB9DA')
         TextArea({ text: node.get(def, w.name), placeholder: w.hint })
           .width('100%')
-          .height(88)
+          .height(96)
           .fontSize(13)
+          .placeholderFont({ size: 12 })
+          .placeholderColor('#5F6B92')
+          .borderRadius(8)
+          .border({ width: 1, color: '#232B45' })
           .backgroundColor('#0E1428')
           .fontColor('#E2E7F8')
           .onChange((v: string) => {
@@ -1670,6 +1707,10 @@ struct Index {
           .width('100%')
           .height(40)
           .fontSize(13)
+          .placeholderFont({ size: 12 })
+          .placeholderColor('#5F6B92')
+          .borderRadius(8)
+          .border({ width: 1, color: '#232B45' })
           .backgroundColor('#0E1428')
           .fontColor('#E2E7F8')
           .onChange((v: string) => {
@@ -2172,7 +2213,7 @@ struct Index {
             .width('100%')
           Text('推荐先点「从后端载入画布」，把手机上的画布拉过来，再点「▶ 后端运行」——原版只认识它自己的节点类型。\n' +
             '本移植的本地节点（缩放/裁剪/调色…）以及自定义的 sd.sample / vl.describe 原版不认识，混合画布不能一次跑完；\n' +
-            '遇到这种情况运行日志会提示。提示词取自画布上的「提示词」节点。')
+            '遇到这种情况运行日志会提示。AI 提示词取自画布上的「AI 提示词 / Prompt」节点（后台节点用；本地节点不用）。')
             .fontSize(12)
             .fontColor('#AEB9DA')
             .lineHeight(19)

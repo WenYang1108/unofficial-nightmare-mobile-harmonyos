@@ -36,7 +36,7 @@ HarmonyOS（ArkTS / ArkUI）的独立重写。具体：
 | 语音朗读 | 改为调用 HarmonyOS 系统离线 TTS（Core Speech Kit），上游是 ACE/YuE 本地模型 |
 | 保存到相册 | 改用 HarmonyOS 的 `SaveButton` 安全控件 + MediaLibrary |
 | 图标、示例图片 | 本项目自行生成，未使用上游美术资源 |
-| 默认示例提示词 | 保留了上游示例里的一句 `a lovely cat holding a sign that says Nightmare` 作为默认示例（CC BY-NC 4.0，署名同上） |
+| 示例提示词 | 早期版本曾把上游示例里的 `a lovely cat holding a sign that says Nightmare` 作为默认预填（CC BY-NC 4.0，署名同上）；hm6 起默认清空（空输入框 + 中文示例占位），仅作为占位/文档引用保留 |
 
 **本移植不包含**：Nightmare Mobile 的 APK、任何 `lib*.so`、QNN/QAIRT 运行时、模型权重、字体、
 `assets/plugins` 插件包、上游图标或截图。APK 仅在本机被分析以理解其公开 HTTP 契约与节点词表，

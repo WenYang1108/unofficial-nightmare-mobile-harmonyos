@@ -49,8 +49,8 @@ export function cardHeight(def: NodeDef): number {
 /** Bilingual label for a widget (Chinese / English) shown in the inspector. */
 export function widgetLabel(name: string): string {
   switch (name) {
-    case 'prompt': return '提示词 / Prompt';
-    case 'negative': return '负向词 / Negative';
+    case 'prompt': return '描述文字 / Prompt';
+    case 'negative': return '不想要的内容 / Negative';
     case 'path': return '图片 / Image';
     case 'width': return '宽度 / Width';
     case 'height': return '高度 / Height';
@@ -81,8 +81,8 @@ export function widgetLabel(name: string): string {
 /** Short Chinese-only widget label used on the node card summary line. */
 export function widgetShort(name: string): string {
   switch (name) {
-    case 'prompt': return '提示词';
-    case 'negative': return '负向词';
+    case 'prompt': return '描述';
+    case 'negative': return '负向';
     case 'path': return '图片';
     case 'width': return '宽';
     case 'height': return '高';

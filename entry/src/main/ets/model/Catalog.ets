@@ -70,11 +70,11 @@ function build(): NodeDef[] {
   d.widgets = [wImage('path', '点「选择图片 / Pick」从相册导入')];
   defs.push(d);
 
-  d = new NodeDef('core.prompt', '提示词 / Prompt', '输入 / Input', '正向/负向提示词。 / Positive & negative prompts.');
+  d = new NodeDef('core.prompt', 'AI 提示词 / Prompt', '输入 / Input', '写你想让 AI 画什么；只有后端模型节点会读它。 / What the AI should draw; backend nodes only.');
   d.outputs = [txt('text')];
   d.widgets = [
-    wText('prompt', 'a lovely cat holding a sign that says Nightmare', '正向提示词 / Positive prompt'),
-    wText('negative', '', '负向提示词 / Negative prompt')
+    wText('prompt', '', '例如：一只橘猫举着写有 Nightmare 的牌子\n(e.g. a ginger cat holding a sign that says Nightmare)'),
+    wText('negative', '', '不想出现的内容，可留空 / What to avoid (optional)')
   ];
   defs.push(d);
 
@@ -250,4 +250,3 @@ export class Catalog {
     return out;
   }
 }
-
