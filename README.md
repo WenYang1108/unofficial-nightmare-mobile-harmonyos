@@ -5,8 +5,8 @@
 节点画布应用，并且可以反过来驱动原版 Nightmare 的 NPU 引擎。
 
 - **本移植仓库**：<https://github.com/WenYang1108/unofficial-nightmare-mobile-harmonyos>
-- **可安装产物**：`release/Nightmare-1.6.369-hm2-harmony-arm64-signed.hap`（≈ 785 KB，debug 签名，`hdc install` 即可）
-- **当前版本**：**1.6.369-hm2**（2026-12-18）—— 交互/性能重构版
+- **可安装产物**：`release/Nightmare-1.6.369-hm3-harmony-arm64-signed.hap`（≈ 820 KB，debug 签名，`hdc install` 即可）
+- **当前版本**：**1.6.369-hm3**（2026-12-18）—— 交互/性能重构 + 后端接入指南
 - **已装设备**：HUAWEI MatePad Pro `MRDI-W10`（`<device-serial>`），入口 `com.abrah.nightmare`
 - **工程**：本目录（hvigor 6.26.8 / DevEco Studio 26.0 / SDK API 26）
 
@@ -79,6 +79,9 @@ UI（那是 JVM，不是 ELF 游戏引擎——和同机 ig5/Phigros 的 Unity �
 |---|---|
 | 文本编码 / 扩散采样 / 超分 / 图像描述 | 参数与原版 sampler 对齐（model/seed/steps/cfg/scheduler/width/height/denoise），整体交给后端 `/run` |
 
+**界面里能直接找到的说明**：`设置 → 后端接入说明` 是「怎么拿 Token / 端口、怎么填地址、401/超时怎么排」的图文步骤；
+`设置 → 关于` 是署名 / 许可 / 非官方声明 / 反馈去向 + 「打开上游仓库」「本移植仓库」按钮。
+
 ## 3. v2 更新（2026-12-18，hm2）：修掉卡顿和「操作难用」
 
 v1 的问题不是算力，而是**交互状态根本没接上**，加上每帧整页重建。根因与修法：
@@ -111,6 +114,7 @@ nightmare-harmony/
 ├── release/                        已签名的可安装 HAP
 ├── signing/                        本地 debug 签名材料（不进 git，见 signing/README.md）
 ├── tools/renew_profile.py          profile 过期后重新签发（华为 AGC API）
+├── tools/mock_backend.py           零依赖 mock 后端（验证后端模式链路，见后端接入指南 §8）
 ├── entry/src/main/ets/
 │   ├── entryability/EntryAbility.ets   全屏 + 横屏 + 深色
 │   ├── pages/Index.ets                 画布页（视口、手势、连线、检查器、结果栏、弹层）
@@ -127,6 +131,7 @@ nightmare-harmony/
 │       └── Tts.ets                 Core Speech Kit 离线语音
 ├── docs/
 │   ├── 移植报告.md                   APK 解剖 + 路线评估 + v2 重构 + 许可
+│   ├── 后端接入指南.md               如何拿 Token/端口、填地址、curl 验证、排错、mock 测试、未验证点
 │   ├── api-contract.md             原版 HTTP API / flow 格式 / 节点清单（逆向笔记）
 │   ├── ohos-arkts-api.md           本机 SDK 的 ArkTS API 速查
 │   └── screenshots/                真机截图
@@ -161,20 +166,32 @@ powershell -File H:\DSH\deepseek\nightmare-harmony\run.ps1 -WaitSec 6
 签名身份有效期到 **2027-12-12**，绑定 bundle `com.abrah.nightmare` 和这台平板的 UDID。
 过期后跑 `python tools/renew_profile.py --bundle com.abrah.nightmare --state-dir <hap_installer 状态目录> --out signing/com_abrah_nightmare.p7b` 续签即可。
 
-## 6. 对接原版 Nightmare 后端
+## 6. 如何获取并接入后端 API（真模型出图）
 
-在平板上的 Nightmare（或任何跑着 Nightmare 的骁龙设备）里打开 **设置 → API**，拿到 token；
-在鸿蒙版 **设置** 里填 `地址 / 端口 / API Token`，打开「后端渲染模式」→ 顶部按钮变成「▶ 后端运行」。
+**完整步骤、curl 验证、排错表和未验证点：[docs/后端接入指南.md](docs/后端接入指南.md)**（应用内：设置 → 后端接入说明）。
 
-鸿蒙版会：
+一句话版：
 
-1. `POST /run`，body 是 `{ "flow": "", "graph": "<format 2 flow JSON>", "prompt": "...", "negative": "...", "stream": false }`；
-2. 解析返回的 `text/event-stream`：`start` / `warnings` / `results` / `failed` / `done`；
-3. 对 `results` 里每个 `{url,w,h,kind,node}` 下载 `GET /results/<runId>/<file>`（带 Bearer token），
-   解码成 PixelMap 进结果栏。
+1. **后端 = 另一台骁龙设备上运行的原版 Nightmare**（本移植不带模型/引擎）。先在原版 App 里成功出过一张图（保证它的引擎能起）。
+2. 原版 App → **设置 → API** → 打开 API 开关 → **复制 Token** → **记下页面显示的端口**（⚠️ 不是 8189，8189 是原版内部 DiT 引擎端口）。
+3. 查骁龙设备的**局域网 IP**（设置 → 关于手机 → 状态 → IP），确认它与鸿蒙平板在**同一 Wi-Fi**（无 AP 隔离）。
+4. 回鸿蒙版 **设置**：地址只填 IP（不带 `http://`/端口）、端口填数字、Token 只填 token 本身（不带 `Bearer `）→ 点 **测试连接** →
+   显示 `nightmare 1.6.369 · 空闲` 即通 → 打开 **后端渲染模式** → 顶栏变「▶ 后端运行」。
+5. **推荐用法**：先点「**从后端载入画布**」把手机上的画布拉过来，再点「▶ 后端运行」（原因见指南 §7：原版只认它自己的节点类型；
+   鸿蒙本地节点 `image.resize` 等原版不认识，混合画布暂不能一次跑完）。
+6. 没有骁龙设备也能验证链路：`python tools/mock_backend.py --port 33018 --token testtoken`，
+   鸿蒙版地址填电脑 IP、端口 33018、Token testtoken 即可（mock 只返回两张占位图，不出真图）。
 
-另外「从后端载入画布」会 `GET /flows` + `GET /flows/<id>`，把原版手机上的 flow 直接拉进鸿蒙画布
-（节点位置、widget、连线都会还原）。
+连通性自测（PowerShell）：
+
+```powershell
+Invoke-RestMethod -Uri "http://<骁龙设备IP>:<端口>/info" -Headers @{ Authorization = "Bearer <Token>" }
+# 期望: {"app":"nightmare","version":"1.6.369","api":1,"busy":false}
+```
+
+鸿蒙版实际发的请求：`POST /run`，body `{ "flow": "", "graph": "<format 2 flow JSON>", "prompt": "...", "negative": "...", "stream": false }`；
+解析 SSE 的 `start / warnings / results / failed / done`；对 `results` 里的 `{url,w,h,kind,node}` 再 `GET /results/<runId>/<file>`（同样带 Bearer）。
+「从后端载入画布」走 `GET /flows` + `GET /flows/<id>`。
 
 ## 7. 验证记录（真机）
 
@@ -192,7 +209,11 @@ powershell -File H:\DSH\deepseek\nightmare-harmony\run.ps1 -WaitSec 6
 | 本地管线：示例图 → 512² → 调色 → 反相 → 输出 | ✅（hm2） | 00、12 |
 | 结果查看器 / 存相册（SaveButton 安全控件 + 系统授权） | ✅ | 02、03 |
 | 设置面板 / 主题色 / 后端配置 / 关于与两个仓库按钮 | ✅（hm2） | 06、14 |
-| 后端模式：POST `/run` → SSE → 下载 2 张结果 | ✅（hm1 实测，hm2 未改该路径） | 05 |
+| 「后端接入说明」图文步骤（Token/端口/填法/排错） | ✅（hm3） | 15 |
+| mock 后端 `tools/mock_backend.py`：/info /flows /run(SSE) /results | ✅ | 05、16（真机端到端）、curl 自测 |
+| 设置里粘贴 `ip:port` 自动拆分、Token 去 `Bearer ` 前缀、测试连接、后端运行 | ✅（hm3，对 mock 端到端：2 张 640×640） | 16、05 |
+| 「清空」后端配置（恢复本地模式） | ✅（hm3） | 06 |
+| 后端模式：POST `/run` → SSE → 下载 2 张结果 | ✅（hm1 / hm3 两次对 mock 实测） | 05、16 |
 | 启动器名「Nightmare 鸿蒙版」、标题栏「非官方鸿蒙移植」 | ✅ | 08、00 |
 | 覆盖安装后恢复画布 / 自动保存 / 丢失示例图自愈 | ✅（hm2） | 实测 |
 | 相册选图（系统选择器） | ⚠️ 代码按 API 26 契约实现，未自动化点过系统选择器 | — |
@@ -219,6 +240,9 @@ powershell -File H:\DSH\deepseek\nightmare-harmony\run.ps1 -WaitSec 6
   [NOTICE](https://github.com/AbrahamPaulJ/nightmare-mobile/blob/main/NOTICE)
 - 本移植仓库：<https://github.com/WenYang1108/unofficial-nightmare-mobile-harmonyos>
 - [docs/移植报告.md](docs/移植报告.md) —— APK 解剖、路线评估、v2 重构、许可
+- [docs/后端接入指南.md](docs/后端接入指南.md) —— 如何获取/填写后端 API、排错、mock 测试、未验证点
 - [docs/api-contract.md](docs/api-contract.md) —— 原版 HTTP API / flow 格式 / 节点目录（从 dex 逆出来的）
 - [docs/签名与构建.md](docs/签名与构建.md) —— 为什么两步签名、证书过期怎么续
 - 同机 ig5（Phigros/Unity）移植工程：`H:\DSH\deepseek\ig5phigros`（bionic 兼容层；本项目没走那条路，原因见移植报告）
+
+

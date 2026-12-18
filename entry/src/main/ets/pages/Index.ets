@@ -73,6 +73,7 @@ struct Index {
   @State showSettings: boolean = false;
   @State showFlows: boolean = false;
   @State showViewer: boolean = false;
+  @State showBackendHelp: boolean = false;
   @State viewerIdx: number = 0;
   @State showBackendFlows: boolean = false;
   @State backendFlowIds: string[] = [];
@@ -792,9 +793,40 @@ struct Index {
   }
 
   private async probeBackend(): Promise<void> {
-    this.settings.backendHost = this.hostDraft.trim();
-    this.settings.backendPort = parseInt(this.portDraft) || 8080;
-    this.settings.backendToken = this.tokenDraft.trim();
+    // Be forgiving: accept "http://ip:port/", "ip:port", or a bare host in the address box,
+    // and strip an accidental "Bearer " prefix from the token.
+    let h: string = this.hostDraft.trim();
+    if (h.startsWith('http://')) {
+      h = h.substring(7);
+    }
+    if (h.startsWith('https://')) {
+      h = h.substring(8);
+    }
+    while (h.endsWith('/')) {
+      h = h.substring(0, h.length - 1);
+    }
+    let p: number = parseInt(this.portDraft.trim());
+    if (isNaN(p) || p <= 0) {
+      p = 8080;
+    }
+    const colon: number = h.indexOf(':');
+    if (colon > 0) {
+      const p2: number = parseInt(h.substring(colon + 1));
+      if (!isNaN(p2) && p2 > 0) {
+        p = p2;
+        h = h.substring(0, colon);
+      }
+    }
+    let tok: string = this.tokenDraft.trim();
+    if (tok.toLowerCase().startsWith('bearer ')) {
+      tok = tok.substring(7).trim();
+    }
+    this.hostDraft = h;
+    this.portDraft = `${p}`;
+    this.tokenDraft = tok;
+    this.settings.backendHost = h;
+    this.settings.backendPort = p;
+    this.settings.backendToken = tok;
     if (this.settings.backendHost.length === 0) {
       this.backend = '请先填后端地址';
       return;
@@ -806,8 +838,20 @@ struct Index {
       this.log(`后端: ${info}`);
       Store.saveSettings(this.settings);
     } catch (e) {
-      this.backend = `连接失败: ${(e as Error).message}`;
-      this.log(this.backend);
+      const raw: string = (e as Error).message;
+      const low: string = raw.toLowerCase();
+      let hint: string = '';
+      if (low.indexOf('401') >= 0 || low.indexOf('token') >= 0) {
+        hint = 'Token 不对，或原版 App 的 API 开关没开（原版：设置 → API）';
+      } else if (low.indexOf('404') >= 0) {
+        hint = '端口通了但路径不对——确认这是原版 App「设置 → API」显示的端口，不是 8189';
+      } else if (low.indexOf('timeout') >= 0 || low.indexOf('超时') >= 0 || low.indexOf('connect') >= 0 ||
+        low.indexOf('econn') >= 0 || low.indexOf('ehost') >= 0 || low.indexOf('unreach') >= 0 ||
+        low.indexOf('refused') >= 0) {
+        hint = '连不上：确认同一 Wi-Fi、IP/端口正确、原版 App 没被后台杀掉（点「后端接入说明」看步骤）';
+      }
+      this.backend = hint.length > 0 ? `连接失败：${hint}` : `连接失败: ${raw}`;
+      this.log(`后端连接失败: ${raw}${hint.length > 0 ? ' | ' + hint : ''}`);
     }
   }
 
@@ -897,6 +941,38 @@ struct Index {
     return '';
   }
 
+  /**
+   * Backend mode sends the whole canvas to the original app, which only understands its own
+   * node types. Return a warning when the canvas contains local-only or custom-typed nodes.
+   */
+  private backendWarning(): string {
+    const localNames: string[] = [];
+    let custom: boolean = false;
+    for (let i = 0; i < this.nodes.length; i++) {
+      const n: GraphNode = this.nodes[i];
+      if (n.type === 'core.prompt' || n.type === 'core.image' || n.type === 'core.output') {
+        continue;
+      }
+      const def: NodeDef | undefined = Catalog.get(n.type);
+      if (def === undefined) {
+        continue;
+      }
+      if (def.tier === 0) {
+        localNames.push(def.title);
+      } else if (n.type === 'sd.sample' || n.type === 'vl.describe') {
+        custom = true;
+      }
+    }
+    let msg: string = '';
+    if (localNames.length > 0) {
+      msg += `提示：画布里有本地节点（${localNames.join('、')}），原版后端不认识这些类型，可能报错；后端模式建议先「从后端载入画布」。`;
+    }
+    if (custom) {
+      msg += (msg.length > 0 ? ' ' : '') + '提示：sd.sample / vl.describe 是本移植自定义类型，原版是否接受未验证，建议从后端载入画布后运行。';
+    }
+    return msg;
+  }
+
   private markAll(state: string): void {
     for (let i = 0; i < this.nodes.length; i++) {
       this.nodes[i].runState = state;
@@ -921,7 +997,12 @@ struct Index {
     try {
       if (this.settings.useBackend) {
         if (this.settings.backendHost.length === 0) {
-          throw new Error('后端模式已打开，但没有填后端地址（设置 → 后端）');
+          throw new Error('后端模式已打开，但没有填后端地址（设置 → 后端，或看「后端接入说明」）');
+        }
+        const warn: string = this.backendWarning();
+        if (warn.length > 0) {
+          this.log(warn);
+          promptAction.showToast({ message: '后端模式：画布里有本地/自定义节点，原版可能不识别（详见日志）', duration: 3500 });
         }
         this.log('使用 Nightmare 后端渲染…');
         await Backend.run(this.settings, this.currentFlow(), this.promptText(), this.negativeText(),
@@ -1668,7 +1749,7 @@ struct Index {
             .onChange((v: string) => {
               this.portDraft = v;
             })
-          Text('API Token（App 设置 → API）').fontSize(11).fontColor('#66739C').width('100%')
+          Text('API Token（原版 App：设置 → API；不要带 "Bearer "）').fontSize(11).fontColor('#66739C').width('100%')
           TextInput({ text: this.tokenDraft, placeholder: 'Bearer token' })
             .width('100%')
             .height(40)
@@ -1707,6 +1788,35 @@ struct Index {
               .backgroundColor('#1B2340')
               .onClick(() => {
                 this.loadBackendFlows();
+              })
+          }
+          .width('100%')
+
+          Row({ space: 8 }) {
+            Button('后端接入说明：怎么拿 Token / 端口、怎么填、怎么排错 →')
+              .fontSize(12)
+              .height(38)
+              .layoutWeight(1)
+              .backgroundColor('#161D35')
+              .fontColor('#9FB3F5')
+              .onClick(() => {
+                this.showBackendHelp = true;
+              })
+            Button('清空')
+              .fontSize(12)
+              .height(38)
+              .width(58)
+              .backgroundColor('#1B2340')
+              .onClick(() => {
+                this.hostDraft = '';
+                this.portDraft = '8080';
+                this.tokenDraft = '';
+                this.settings.backendHost = '';
+                this.settings.backendPort = 8080;
+                this.settings.backendToken = '';
+                this.settings.useBackend = false;
+                Store.saveSettings(this.settings);
+                this.backend = '后端未连接';
               })
           }
           .width('100%')
@@ -1823,6 +1933,160 @@ struct Index {
     .backgroundColor('#0E1327')
     .position({ x: '100%', y: 0 })
     .translate({ x: -380 })
+    .border({ width: { left: 1 }, color: '#1C2440' })
+  }
+
+  @Builder
+  backendHelpSheet() {
+    Column() {
+      Scroll() {
+        Column({ space: 10 }) {
+          Row() {
+            Text('后端接入说明')
+              .fontSize(18)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#FFFFFF')
+            Blank()
+            Text('关闭')
+              .fontSize(13)
+              .fontColor('#8A94B8')
+              .padding({ left: 12, right: 4, top: 6, bottom: 6 })
+              .onClick(() => {
+                this.showBackendHelp = false;
+              })
+          }
+          .width('100%')
+
+          Text('后端 = 另一台骁龙设备上运行的原版 Nightmare。鸿蒙版把画布 POST 到它自带的 HTTP API 出图；没有后端时仍可离线用本地图像节点。')
+            .fontSize(12)
+            .fontColor('#C7D0EC')
+            .lineHeight(19)
+            .width('100%')
+
+          Text('① 在原版 App 里拿 Token 和端口')
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.accent())
+            .width('100%')
+          Text('原版 Nightmare → 设置 → API → 打开 API 开关 → 复制 Token（可重新生成，旧的会失效）。\n' +
+            '同一页面会显示 API 端口/地址，记下它。⚠ 不要把 8189 填进来：8189 是原版内部 DiT 引擎的端口，不是这个 API。')
+            .fontSize(12)
+            .fontColor('#AEB9DA')
+            .lineHeight(19)
+            .width('100%')
+
+          Text('② 查后端设备的局域网 IP')
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.accent())
+            .width('100%')
+          Text('骁龙设备：设置 → 关于手机 → 状态 → IP 地址（或 WLAN 当前网络详情）。\n' +
+            '两台设备必须在同一个 Wi-Fi/局域网（不能是访客网络或开了 AP 隔离）。先在原版 App 里成功出过一张图，确保它的引擎能启动。')
+            .fontSize(12)
+            .fontColor('#AEB9DA')
+            .lineHeight(19)
+            .width('100%')
+
+          Text('③ 回到本页填写并测试')
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.accent())
+            .width('100%')
+          Text('地址：只填 IP（粘贴 http://ip:端口 也行，会自动拆开）；\n' +
+            '端口：原版 App 显示的数字；\n' +
+            'Token：只填 token 本身，不要带 "Bearer "（带也会自动去掉）。\n' +
+            '点「测试连接」→ 显示 nightmare 1.6.369 · 空闲 即成功；然后打开「后端渲染模式」，顶栏按钮变成「▶ 后端运行」。')
+            .fontSize(12)
+            .fontColor('#AEB9DA')
+            .lineHeight(19)
+            .width('100%')
+
+          Text('④ 运行（重要）')
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.accent())
+            .width('100%')
+          Text('推荐先点「从后端载入画布」，把手机上的画布拉过来，再点「▶ 后端运行」——原版只认识它自己的节点类型。\n' +
+            '本移植的本地节点（缩放/裁剪/调色…）以及自定义的 sd.sample / vl.describe 原版不认识，混合画布不能一次跑完；\n' +
+            '遇到这种情况运行日志会提示。提示词取自画布上的「提示词」节点。')
+            .fontSize(12)
+            .fontColor('#AEB9DA')
+            .lineHeight(19)
+            .width('100%')
+
+          Text('⑤ 排错')
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.accent())
+            .width('100%')
+          Text('401 / a token is needed → Token 不对，或原版 App 的 API 开关没开。\n' +
+            '连接超时 → 端口错、不在同一 Wi-Fi、AP 隔离，或原版 App 被后台杀掉（先把它切前台/保活）。\n' +
+            '404 no such endpoint → 端口通但不是 API 端口（确认「设置 → API」显示的数字，不是 8189）。\n' +
+            '/info 通但 /run 报 no backend on :8189 → 原版内部引擎没起，先在手机上成功出一张图。')
+            .fontSize(12)
+            .fontColor('#AEB9DA')
+            .lineHeight(19)
+            .width('100%')
+
+          Text('⑥ 没有骁龙设备？先验证链路')
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.accent())
+            .width('100%')
+          Text('在电脑上运行：python tools\\mock_backend.py --port 33018 --token testtoken\n' +
+            '然后本页填 地址=电脑IP、端口=33018、Token=testtoken → 测试连接 → 后端渲染模式 → 运行。\n' +
+            'mock 会按契约返回 /info、/flows 和两张占位图，只验证链路、不出真图。Windows 防火墙需放行该端口。')
+            .fontSize(12)
+            .fontColor('#AEB9DA')
+            .lineHeight(19)
+            .width('100%')
+
+          Text('完整版（含 curl 验证、API 契约、未验证点）：仓库 docs/后端接入指南.md')
+            .fontSize(11)
+            .fontColor('#7C88B4')
+            .width('100%')
+
+          Row({ space: 8 }) {
+            Button('测试连接')
+              .fontSize(12)
+              .height(36)
+              .backgroundColor('#1B2340')
+              .onClick(() => {
+                this.showBackendHelp = false;
+                this.showSettings = true;
+                this.probeBackend();
+              })
+            Button('打开本移植仓库')
+              .fontSize(12)
+              .height(36)
+              .backgroundColor('#1B2340')
+              .onClick(() => {
+                this.openPortRepo();
+              })
+            Button('关闭')
+              .fontSize(12)
+              .height(36)
+              .backgroundColor('#1B2340')
+              .onClick(() => {
+                this.showBackendHelp = false;
+              })
+          }
+          .width('100%')
+          Text('')
+            .height(8)
+        }
+        .width('100%')
+        .padding(16)
+      }
+      .width('100%')
+      .height('100%')
+      .scrollBar(BarState.Off)
+    }
+    .width(520)
+    .height('100%')
+    .backgroundColor('#0E1327')
+    .position({ x: '100%', y: 0 })
+    .translate({ x: -520 })
     .border({ width: { left: 1 }, color: '#1C2440' })
   }
 
@@ -2023,6 +2287,9 @@ struct Index {
       }
       if (this.showFlows) {
         this.flowsSheet()
+      }
+      if (this.showBackendHelp) {
+        this.backendHelpSheet()
       }
       if (this.showViewer) {
         this.viewerOverlay()
