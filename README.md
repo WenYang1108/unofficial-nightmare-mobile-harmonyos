@@ -7,7 +7,8 @@
 - **本移植仓库**：<https://github.com/WenYang1108/unofficial-nightmare-mobile-harmonyos>
 - **可安装产物**：`release/Nightmare-1.6.369-hm6-harmony-arm64-signed.hap`（≈ 855 KB，debug 签名，`hdc install` 即可）
 - **当前版本**：**1.6.369-hm6**（2026-12-18）—— 交互/性能重构 + 后端接入指南 + 渲染模式口径统一 + 中英双语 + **提示词节点说明**
-- **已装设备**：HUAWEI MatePad Pro `MRDI-W10`（`<device-serial>`），入口 `com.abrah.nightmare`
+- **已装设备**：HUAWEI MatePad Pro `MRDI-W10`（本机 USB 设备，入口 `com.abrah.nightmare`）；设备序列号**不写进仓库**——
+  `run.ps1` 默认取 `hdc list targets` 的第一台，也可用 `$env:NM_HDC_TARGET='<serial>'` 指定
 - **工程**：本目录（hvigor 6.26.8 / DevEco Studio 26.0 / SDK API 26）
 
 > **非官方移植 · 非商业 · CC BY-NC 4.0**
@@ -180,7 +181,7 @@ nightmare-harmony/
 ├── AppScope/app.json5              bundleName com.abrah.nightmare
 ├── build-profile.json5             target/compatibleSdkVersion 26.0.0（不配 signingConfigs）
 ├── build.ps1                       一键构建 + 签名（hvigor 出 unsigned → 用 signing/ 自己签）
-├── run.ps1                         安装 + 启动 + 截图（内置 hdc 端口回退）
+├── run.ps1                         安装 + 启动 + 截图（内置 hdc 端口回退；设备取 hdc list targets 第一台或 $env:NM_HDC_TARGET）
 ├── release/                        已签名的可安装 HAP
 ├── signing/                        本地 debug 签名材料（不进 git，见 signing/README.md）
 ├── tools/renew_profile.py          profile 过期后重新签发（华为 AGC API）
@@ -219,7 +220,7 @@ nightmare-harmony/
 # 构建（hvigor 出 unsigned HAP，再用 signing/ 签成 out\entry-default-signed.hap）
 powershell -File H:\DSH\deepseek\nightmare-harmony\build.ps1
 
-# 安装 + 启动 + 抓 hilog + 截图（设备序列号写死在 run.ps1 里，按需改）
+# 安装 + 启动 + 抓 hilog + 截图（设备自动取 hdc list targets 第一台；多设备时先 $env:NM_HDC_TARGET='<serial>'）
 powershell -File H:\DSH\deepseek\nightmare-harmony\run.ps1 -WaitSec 6
 ```
 
@@ -233,7 +234,7 @@ powershell -File H:\DSH\deepseek\nightmare-harmony\run.ps1 -WaitSec 6
    否则 hvigor 会拿过期的 DevEco 证书去签、直接报证书过期/包名不匹配）；
 2. `build.ps1` 再用 SDK 自带的 `hap-sign-tool.jar` + `signing/` 下的 debug 身份签一次。
 
-签名身份有效期到 **2027-12-12**，绑定 bundle `com.abrah.nightmare` 和这台平板的 UDID。
+签名身份有效期到 **2027-12-12**，绑定 bundle `com.abrah.nightmare` 和本机平板的 UDID（不写进仓库）。
 过期后跑 `python tools/renew_profile.py --bundle com.abrah.nightmare --state-dir <hap_installer 状态目录> --out signing/com_abrah_nightmare.p7b` 续签即可。
 
 ## 6. 如何获取并接入后端 API（真模型出图）

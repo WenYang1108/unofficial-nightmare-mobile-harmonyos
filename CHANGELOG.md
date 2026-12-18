@@ -147,3 +147,4 @@
 - 原生 ArkTS 节点画布（18 节点）、纯 ArkTS 像素管线（10 种图像操作）、原版 HTTP/SSE 后端桥、flow 导入导出、本地持久化、结果查看/存相册、离线 TTS。
 - 解决签名：DevEco 自动签名证书过期 → 用华为 AGC API 重新签发 debug profile（`tools/renew_profile.py`），两步构建（`build.ps1`）。
 - 真机验证：本地管线、结果查看器、相册保存、后端模式（mock）。
+

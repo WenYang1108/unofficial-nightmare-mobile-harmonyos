@@ -1,4 +1,6 @@
 # Install + launch + capture hilog + screenshot from the tablet.
+# The device serial is NOT hardcoded: set $env:NM_HDC_TARGET to pick a device, or leave it
+# empty to use the first device reported by `hdc list targets`.
 param(
     [int]$WaitSec = 6,
     [switch]$NoInstall,
@@ -28,6 +30,14 @@ if (-not $targets) {
     Write-Output "[fatal] no device on hdc (server port $env:OHOS_HDC_SERVER_PORT); check USB debugging authorization and that the tablet is unlocked"
     exit 1
 }
+if (-not $dev) {
+    $dev = ($targets | Where-Object { $_ -and $_.Trim().Length -gt 0 } | Select-Object -First 1)
+}
+if (-not $dev) {
+    Write-Output "[fatal] could not pick a device from hdc list targets; set env:NM_HDC_TARGET"
+    exit 1
+}
+Write-Output "[device] $dev  (set env:NM_HDC_TARGET to choose another)"
 
 if (-not $NoInstall) {
     & $hdc -t $dev install -r $hap 2>&1 | Select-Object -Last 1
