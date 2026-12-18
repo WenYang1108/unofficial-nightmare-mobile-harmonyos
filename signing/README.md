@@ -35,7 +35,7 @@ DevEco Studio → Project Structure → Signing Configs → 勾选 *Automaticall
 
 **方式 C：直接用 `release/` 里的 HAP**
 
-`release/Nightmare-1.6.369-hm3-harmony-arm64-signed.hap` 已经签好；但 profile 绑定了本机的
+`release/Nightmare-1.6.369-hm4-harmony-arm64-signed.hap` 已经签好；但 profile 绑定了本机的
 平板 UDID（`<udid-redacted>`），换设备需要按上面任意一种方式重新签发 profile 再签一次。
 
 ## 注意
@@ -44,4 +44,5 @@ DevEco Studio → Project Structure → Signing Configs → 勾选 *Automaticall
   重新跑 `renew_profile.py` 即可，详见 [docs/签名与构建.md](../docs/签名与构建.md)。
 - 这套 debug 身份是公开的公共调试材料（不是私密密钥），但 profile 是你的账号签发的；
   不要把别的私有证书/账号信息提交进仓库。
+
 

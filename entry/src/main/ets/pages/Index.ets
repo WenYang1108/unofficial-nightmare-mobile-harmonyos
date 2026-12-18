@@ -83,7 +83,11 @@ struct Index {
   @State logs: string[] = [];
   @State results: ResultItem[] = [];
   @State status: string = '就绪';
-  @State backend: string = '后端未连接';
+  /** Human readable backend info once /info succeeds, e.g. "nightmare 1.6.369 · 空闲". */
+  @State backend: string = '';
+  /** 'idle' | 'probing' | 'ok' | 'fail' — drives the top-bar mode chip and settings status. */
+  @State backendState: string = 'idle';
+  @State backendError: string = '';
 
   // ---- settings ------------------------------------------------------------
   @State settings: Settings = new Settings();
@@ -122,6 +126,9 @@ struct Index {
           break;
         }
       }
+    }
+    if (this.settings.useBackend && this.settings.backendHost.length > 0) {
+      this.probeBackend();
     }
     this.hilog('page appear');
   }
@@ -827,15 +834,20 @@ struct Index {
     this.settings.backendHost = h;
     this.settings.backendPort = p;
     this.settings.backendToken = tok;
+    this.backendState = 'idle';
+    this.backendError = '';
     if (this.settings.backendHost.length === 0) {
-      this.backend = '请先填后端地址';
+      this.backendError = '还没填后端地址';
+      this.log('测试连接：还没填后端地址（地址 = 骁龙设备的局域网 IP，可粘贴 ip:端口）');
       return;
     }
-    this.backend = '连接中…';
+    this.backendState = 'probing';
     try {
       const info: string = await Backend.info(this.settings);
       this.backend = info;
-      this.log(`后端: ${info}`);
+      this.backendState = 'ok';
+      this.backendError = '';
+      this.log(`后端在线: ${info}`);
       Store.saveSettings(this.settings);
     } catch (e) {
       const raw: string = (e as Error).message;
@@ -850,9 +862,87 @@ struct Index {
         low.indexOf('refused') >= 0) {
         hint = '连不上：确认同一 Wi-Fi、IP/端口正确、原版 App 没被后台杀掉（点「后端接入说明」看步骤）';
       }
-      this.backend = hint.length > 0 ? `连接失败：${hint}` : `连接失败: ${raw}`;
+      this.backendState = 'fail';
+      this.backendError = hint.length > 0 ? hint : raw;
       this.log(`后端连接失败: ${raw}${hint.length > 0 ? ' | ' + hint : ''}`);
     }
+  }
+
+  /** Switch between local rendering (offline image nodes) and backend rendering. */
+  private setMode(useBackend: boolean): void {
+    if (this.settings.useBackend === useBackend) {
+      return;
+    }
+    this.settings.useBackend = useBackend;
+    Store.saveSettings(this.settings);
+    this.backendState = 'idle';
+    this.backendError = '';
+    if (useBackend) {
+      if (this.settings.backendHost.length > 0) {
+        this.probeBackend();
+      }
+    } else {
+      this.status = '已切到本地渲染（离线图像节点，不需要后端）';
+    }
+  }
+
+  /**
+   * Top-bar mode chip. It always tells the truth about the current mode:
+   *   local mode        -> "本地模式" (not an error: the app works offline)
+   *   backend, no host  -> "后端未配置"
+   *   backend, probing  -> "后端检测中…"
+   *   backend, online   -> "后端在线 · nightmare 1.6.369 · 空闲"
+   *   backend, offline  -> "后端未连接"
+   */
+  private chipText(): string {
+    if (!this.settings.useBackend) {
+      return '本地模式';
+    }
+    if (this.settings.backendHost.length === 0) {
+      return '后端未配置';
+    }
+    if (this.backendState === 'probing') {
+      return '后端检测中…';
+    }
+    if (this.backendState === 'ok') {
+      return `后端在线 · ${this.backend}`;
+    }
+    if (this.backendState === 'fail') {
+      return '后端未连接';
+    }
+    return '后端未检测';
+  }
+
+  private chipColor(): string {
+    if (!this.settings.useBackend) {
+      return '#8A94B8';
+    }
+    if (this.backendState === 'ok') {
+      return '#2BD9A8';
+    }
+    if (this.backendState === 'fail' || this.settings.backendHost.length === 0) {
+      return '#FF7A5C';
+    }
+    return '#8A94B8';
+  }
+
+  private backendStatusText(): string {
+    if (!this.settings.useBackend) {
+      return '当前：本地渲染 · 离线可用（扩散/超分/图像描述等模型节点需要「后端渲染」）';
+    }
+    if (this.settings.backendHost.length === 0) {
+      return '当前：后端渲染 · 还没填后端地址（填骁龙设备 IP + 端口 + Token，再点「测试连接」）';
+    }
+    if (this.backendState === 'probing') {
+      return '正在检测后端…';
+    }
+    if (this.backendState === 'ok') {
+      return `后端在线：${this.backend}`;
+    }
+    if (this.backendState === 'fail') {
+      return `后端未连接：${this.backendError}`;
+    }
+    return '当前：后端渲染 · 尚未检测（点「测试连接」）';
   }
 
   private async loadBackendFlows(): Promise<void> {
@@ -997,7 +1087,7 @@ struct Index {
     try {
       if (this.settings.useBackend) {
         if (this.settings.backendHost.length === 0) {
-          throw new Error('后端模式已打开，但没有填后端地址（设置 → 后端，或看「后端接入说明」）');
+          throw new Error('当前是「后端渲染」但还没填后端地址：设置 → 后端连接，或看「后端接入说明」');
         }
         const warn: string = this.backendWarning();
         if (warn.length > 0) {
@@ -1066,14 +1156,14 @@ struct Index {
       }
       .alignItems(HorizontalAlign.Start)
 
-      Text(this.backend)
+      Text(this.chipText())
         .fontSize(12)
-        .fontColor(this.backend.indexOf('失败') >= 0 ? '#FF7A5C' : '#8A94B8')
+        .fontColor(this.chipColor())
         .padding({ left: 10, right: 10, top: 6, bottom: 6 })
         .backgroundColor('#141A31')
         .borderRadius(10)
         .onClick(() => {
-          this.probeBackend();
+          this.showSettings = true;
         })
 
       Blank()
@@ -1178,7 +1268,7 @@ struct Index {
       }
       .layoutWeight(1)
       .scrollBar(BarState.Off)
-      Text('◆ 需要 Nightmare 后端（骁龙设备）')
+          Text('◆ 需要「后端渲染」（骁龙设备上的原版 Nightmare）')
         .fontSize(10)
         .fontColor('#4E5878')
         .width('100%')
@@ -1431,6 +1521,32 @@ struct Index {
       }
       .width('100%')
       .padding({ top: 2, bottom: 6 })
+
+      if ((Catalog.get(node.type) as NodeDef).tier === 1 && !this.settings.useBackend) {
+        Column({ space: 5 }) {
+          Text('◆ 这个节点需要 Nightmare 后端，当前是「本地渲染」')
+            .fontSize(11)
+            .fontColor('#FFC15C')
+            .width('100%')
+          Text('扩散 / 超分 / 图像描述在平板上算不了：需要另一台骁龙设备跑原版 Nightmare，并在 设置 → 渲染方式 选「后端渲染」。')
+            .fontSize(10)
+            .fontColor('#93A0C8')
+            .lineHeight(15)
+            .width('100%')
+          Button('去设置切到后端渲染')
+            .fontSize(11)
+            .height(30)
+            .backgroundColor('#1B2340')
+            .fontColor('#9FB3F5')
+            .onClick(() => {
+              this.showSettings = true;
+            })
+        }
+        .width('100%')
+        .padding(8)
+        .backgroundColor('#181C33')
+        .borderRadius(8)
+      }
 
       Scroll() {
         Column({ space: 2 }) {
@@ -1730,8 +1846,61 @@ struct Index {
           }
           .width('100%')
 
-          Text('Nightmare 后端（可选）').fontSize(12).fontColor('#8A94B8').width('100%')
-          Text('地址').fontSize(11).fontColor('#66739C').width('100%')
+          Text('渲染方式').fontSize(12).fontColor('#8A94B8').width('100%')
+          Row({ space: 8 }) {
+            Column({ space: 3 }) {
+              Text('本地渲染')
+                .fontSize(13)
+                .fontWeight(this.settings.useBackend ? FontWeight.Normal : FontWeight.Medium)
+                .fontColor(this.settings.useBackend ? '#B9C2DE' : '#FFFFFF')
+              Text('离线可用 · 图像节点在平板本地算')
+                .fontSize(10)
+                .fontColor('#7C88B4')
+                .maxLines(2)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+            .padding({ left: 12, right: 10, top: 10, bottom: 10 })
+            .backgroundColor(this.settings.useBackend ? '#141A31' : '#1A2242')
+            .borderRadius(10)
+            .border({ width: this.settings.useBackend ? 1 : 2, color: this.settings.useBackend ? '#26304F' : this.accent() })
+            .onClick(() => {
+              this.setMode(false);
+            })
+            Column({ space: 3 }) {
+              Text('后端渲染')
+                .fontSize(13)
+                .fontWeight(this.settings.useBackend ? FontWeight.Medium : FontWeight.Normal)
+                .fontColor(this.settings.useBackend ? '#FFFFFF' : '#B9C2DE')
+              Text('需骁龙设备上的原版 Nightmare')
+                .fontSize(10)
+                .fontColor('#7C88B4')
+                .maxLines(2)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+            .padding({ left: 12, right: 10, top: 10, bottom: 10 })
+            .backgroundColor(this.settings.useBackend ? '#1A2242' : '#141A31')
+            .borderRadius(10)
+            .border({ width: this.settings.useBackend ? 2 : 1, color: this.settings.useBackend ? this.accent() : '#26304F' })
+            .onClick(() => {
+              this.setMode(true);
+            })
+          }
+          .width('100%')
+
+          Text(this.backendStatusText())
+            .fontSize(11)
+            .fontColor(!this.settings.useBackend ? '#7C88B4' : (this.backendState === 'ok' ? '#2BD9A8' : (this.backendState === 'fail' ? '#FF9A9A' : '#8A94B8')))
+            .lineHeight(17)
+            .width('100%')
+
+          Text('后端连接（只有「后端渲染」需要填；本地渲染不用管）')
+            .fontSize(11)
+            .fontColor('#66739C')
+            .width('100%')
+            .padding({ top: 4 })
+          Text('地址（骁龙设备 IP；也可直接粘贴 http://ip:端口，会自动拆分）').fontSize(10).fontColor('#66739C').width('100%')
           TextInput({ text: this.hostDraft, placeholder: '192.168.3.10' })
             .width('100%')
             .height(40)
@@ -1740,7 +1909,7 @@ struct Index {
             .onChange((v: string) => {
               this.hostDraft = v;
             })
-          Text('端口').fontSize(11).fontColor('#66739C').width('100%')
+          Text('端口（原版 App：设置 → API 显示的端口；不是 8189）').fontSize(10).fontColor('#66739C').width('100%')
           TextInput({ text: this.portDraft, placeholder: '8080' })
             .width('100%')
             .height(40)
@@ -1749,7 +1918,7 @@ struct Index {
             .onChange((v: string) => {
               this.portDraft = v;
             })
-          Text('API Token（原版 App：设置 → API；不要带 "Bearer "）').fontSize(11).fontColor('#66739C').width('100%')
+          Text('API Token（原版 App：设置 → API；不要带 "Bearer "）').fontSize(10).fontColor('#66739C').width('100%')
           TextInput({ text: this.tokenDraft, placeholder: 'Bearer token' })
             .width('100%')
             .height(40)
@@ -1758,21 +1927,6 @@ struct Index {
             .onChange((v: string) => {
               this.tokenDraft = v;
             })
-
-          Row({ space: 10 }) {
-            Toggle({ type: ToggleType.Switch, isOn: this.settings.useBackend })
-              .selectedColor(this.accent())
-              .onChange((on: boolean) => {
-                this.settings.useBackend = on;
-                Store.saveSettings(this.settings);
-              })
-            Text('后端渲染模式')
-              .fontSize(13)
-              .fontColor('#E2E7F8')
-              .layoutWeight(1)
-          }
-          .width('100%')
-          .padding({ top: 4 })
 
           Row({ space: 8 }) {
             Button('测试连接')
@@ -1815,16 +1969,14 @@ struct Index {
                 this.settings.backendPort = 8080;
                 this.settings.backendToken = '';
                 this.settings.useBackend = false;
+                this.backendState = 'idle';
+                this.backendError = '';
+                this.backend = '';
                 Store.saveSettings(this.settings);
-                this.backend = '后端未连接';
+                this.status = '已清空后端配置，切回本地渲染';
               })
           }
           .width('100%')
-
-          Text(this.backend)
-            .fontSize(11)
-            .fontColor('#7C88B4')
-            .width('100%')
 
           Text('主题色').fontSize(12).fontColor('#8A94B8').width('100%')
           Row({ space: 10 }) {
@@ -1877,7 +2029,8 @@ struct Index {
           }
           .width('100%')
 
-          Text('本地渲染：所有图像节点都在平板上用纯 ArkTS 像素管线跑，不需要网络。\n后端渲染：把画布 POST 到 Nightmare App 的 /run，由骁龙 NPU 引擎出图。')
+          Text('本地渲染（默认）：缩放/裁剪/调色等图像节点在平板上用纯 ArkTS 像素管线跑，离线可用；扩散/超分/图像描述等模型节点不可用。\n' +
+            '后端渲染（可选）：把画布 POST 到骁龙设备上原版 Nightmare 的 /run，由它的 NPU 引擎出图。')
             .fontSize(10)
             .fontColor('#4E5878')
             .width('100%')
@@ -1957,7 +2110,9 @@ struct Index {
           }
           .width('100%')
 
-          Text('后端 = 另一台骁龙设备上运行的原版 Nightmare。鸿蒙版把画布 POST 到它自带的 HTTP API 出图；没有后端时仍可离线用本地图像节点。')
+          Text('默认是「本地渲染」：不用任何设置，纯离线跑缩放/裁剪/调色等图像节点（左上角显示「本地模式」）。\n' +
+            '「后端渲染」是可选的进阶模式：把画布 POST 到另一台骁龙设备上运行的原版 Nightmare 的 HTTP API，' +
+            '这样才能用扩散/超分/图像描述等模型节点。不接后端时 App 仍可正常用本地节点。')
             .fontSize(12)
             .fontColor('#C7D0EC')
             .lineHeight(19)
@@ -1995,7 +2150,8 @@ struct Index {
           Text('地址：只填 IP（粘贴 http://ip:端口 也行，会自动拆开）；\n' +
             '端口：原版 App 显示的数字；\n' +
             'Token：只填 token 本身，不要带 "Bearer "（带也会自动去掉）。\n' +
-            '点「测试连接」→ 显示 nightmare 1.6.369 · 空闲 即成功；然后打开「后端渲染模式」，顶栏按钮变成「▶ 后端运行」。')
+            '点「测试连接」→ 显示 nightmare 1.6.369 · 空闲 即成功；然后在「渲染方式」里选「后端渲染」，' +
+            '顶栏按钮变成「▶ 后端运行」、左上角显示「后端在线 · …」。')
             .fontSize(12)
             .fontColor('#AEB9DA')
             .lineHeight(19)
@@ -2034,7 +2190,7 @@ struct Index {
             .fontColor(this.accent())
             .width('100%')
           Text('在电脑上运行：python tools\\mock_backend.py --port 33018 --token testtoken\n' +
-            '然后本页填 地址=电脑IP、端口=33018、Token=testtoken → 测试连接 → 后端渲染模式 → 运行。\n' +
+            '然后本页填 地址=电脑IP、端口=33018、Token=testtoken → 测试连接 → 渲染方式选「后端渲染」→ 运行。\n' +
             'mock 会按契约返回 /info、/flows 和两张占位图，只验证链路、不出真图。Windows 防火墙需放行该端口。')
             .fontSize(12)
             .fontColor('#AEB9DA')

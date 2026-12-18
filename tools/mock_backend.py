@@ -24,7 +24,7 @@ Usage:
     python tools/mock_backend.py --port 8788 --token testtoken
 
 Then in the HarmonyOS app: Settings -> host = this PC's LAN IP, port = 8788,
-token = testtoken, "test connection", enable backend mode, Run.
+token = testtoken, "test connection", pick 后端渲染 in 渲染方式, Run.
 
 Windows note: ports 8692-8791 are often inside a reserved dynamic range
 (`netsh interface ipv4 show excludedportrange protocol=tcp`); if binding fails with
@@ -268,3 +268,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

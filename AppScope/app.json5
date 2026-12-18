@@ -3,12 +3,13 @@
     "bundleName": "com.abrah.nightmare",
     "vendor": "abrah",
     "versionCode": 1000000,
-    "versionName": "1.6.369-hm3",
+    "versionName": "1.6.369-hm4",
     "buildVersion": "1",
     "icon": "$media:layered_image",
     "label": "$string:app_name"
   }
 }
+
 
 
 

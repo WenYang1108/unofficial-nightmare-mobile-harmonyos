@@ -86,7 +86,7 @@ export class Engine {
         throw new Error(`未知节点类型 ${node.type}`);
       }
       if (def.tier !== 0) {
-        throw new Error(`节点「${def.title}」需要 Nightmare 后端：请到设置里打开后端模式`);
+        throw new Error(`节点「${def.title}」需要 Nightmare 后端：当前是「本地渲染」，请在 设置 → 渲染方式 选「后端渲染」（需骁龙设备上的原版 Nightmare）`);
       }
       onState(id, 'run');
       onLog(`▶ ${def.title} (${id})`);
