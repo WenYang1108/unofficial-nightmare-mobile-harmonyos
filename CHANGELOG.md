@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.6.369-hm5 — 2026-12-18
+
+界面中英双语（中文 / English），把原来"孤零零的英文参数名"都配上中文、中文标签配上英文：
+
+### 双语覆盖
+- **节点库**：分类 `输入 / Input`、`图像 / Image`、`模型 / Model`、`工具 / Tools`、`输出 / Output`；
+  18 个节点标题双语（`缩放 / Resize`、`扩散采样 / Sampler`、`输出 / Output` …），描述各加一行英文。
+- **节点卡**：标题双语；端口 `图像 / Image`、`文本 / Text`、`潜变量 / Latent`、`信息 / Info`、`图像 A / Image A`、`图像 B / Image B`；
+  摘要用中文短名（`宽:512 高:512`、`亮度:0.5 对比度:0`、`步数:20 CFG:7`）。
+- **参数面板**：`亮度 / Brightness`、`对比度 / Contrast`、`饱和度 / Saturation`、`步数 / Steps`、`引导系数 / CFG`、
+  `种子 / Seed`、`调度器 / Scheduler`、`重绘幅度 / Denoise`、`缩放倍率 / Scale`、`模型 / Model`、`提示词 / Prompt`…
+  选项：`拉伸 / Stretch`、`等比 / Cover`、`水平 / Horizontal`、`垂直 / Vertical`、`双向 / Both`、
+  `欧拉 / Euler`、`DPM++`、`DDIM`、`LCM`、`中文 / Chinese`、`英文 / English`、`90°` 等；提示行也双语。
+- **顶栏 / 按钮**：`本地模式 / Local`、`后端未配置 / Not set`、`后端在线 / Online · … · 空闲 / Idle`、
+  `▶ 运行 / Run`、`▶ 后端运行 / Run`、`适应 / Fit`、`保存 / Save`、`收起 / Hide`、`节点库 / Nodes`、`设置 / Settings`。
+- **画布提示 / 结果栏 / 检查器**：平移/缩放/连线提示双语；`结果 / Results`、`节点 / Node n3`、`删除 / Delete`、
+  `✓ 上次运行成功 / OK`、`这个节点没有可调参数 / No parameters`；模型节点的「需要后端 / Needs backend」提示中英各一段。
+- **设置 / 帮助 / 关于**：`渲染方式 / Render Mode`、`本地渲染 / Local`、`后端渲染 / Backend`、`测试连接 / Test`、
+  `从后端载入画布 / Load flow`、`清空 / Clear`、`主题色 / Accent`、`画布 / Canvas`、`关于 / 许可 · About / License`；
+  帮助面板标题/步骤标题双语 + 英文摘要；「关于」增加英文许可与非官方声明段。
+- **状态与日志**：`Backend.info` 的 busy 文案双语；关键状态加英文（`已恢复 / Restored…`、`完成 / Done…`、`已连接 / Linked…`）。
+
+### 实现与兼容
+- 新增 `model/Layout.ets` 的 `widgetLabel / widgetShort / optionLabel / portLabel`；`Catalog.ets` 的标题/分类/描述/提示双语。
+- **flow 存储格式不变**：节点 `type`、端口 `name`、widget `name`、option 存储值仍是原版词汇（`image.resize`、`image`、`brightness`、`拉伸`…），
+  只改显示层，因此与原版互通的 `format 2` JSON 和本地/后端执行逻辑不受影响。
+- 版本号 `1.6.369-hm5`；截图 21–24（双语检查器/设置/帮助/节点库）+ 00/01/06/14/17/18 更新。
+
+### 真机验证（hm5）
+- 主界面：顶栏 `本地模式 / Local`、按钮双语、节点卡标题/端口/摘要双语、提示栏与结果栏双语（`00-final.jpeg`）。
+- 选中 `调色 / Adjust`：`亮度 / Brightness`、`对比度 / Contrast`、`饱和度 / Saturation`（`21-bilingual-inspector.jpeg`）。
+- 加 `扩散采样 / Sampler`：检查器「需要后端 / Needs backend」+ 中英说明；`步数 / Steps`、`引导系数 / CFG`、`种子 / Seed`、
+  `调度器 / Scheduler`、`欧拉 / Euler`、`DPM++`、`DDIM` 双语；检查后删除该节点（`18`、`21`、`24`）。
+- 设置/帮助/关于面板双语（`22`、`23`）；7 节点画布与本地模式状态保留。
+
 ## 1.6.369-hm4 — 2026-12-18
 
 统一「渲染模式」口径，消除「后端必需 / 设置写可选 / 顶栏一直显示后端未连接」的自相矛盾：

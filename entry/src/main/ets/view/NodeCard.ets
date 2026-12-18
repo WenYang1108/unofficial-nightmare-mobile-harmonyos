@@ -7,7 +7,7 @@
  */
 import { Catalog } from '../model/Catalog';
 import { GraphNode, NodeDef, PortDef, WidgetDef } from '../model/Types';
-import { CARD_W, HEADER_H, PORT_ROW, SUMMARY_H, typeColor } from '../model/Layout';
+import { CARD_W, HEADER_H, PORT_ROW, SUMMARY_H, portLabel, typeColor, widgetShort } from '../model/Layout';
 
 @Component
 export struct NodeCard {
@@ -78,9 +78,9 @@ export struct NodeCard {
         if (v.length === 0) {
           continue;
         }
-        piece = `${w.name}:${v.length > 10 ? v.substring(0, 10) + '…' : v}`;
+        piece = `${widgetShort(w.name)}:${v.length > 10 ? v.substring(0, 10) + '…' : v}`;
       } else {
-        piece = `${w.name}:${this.node.get(def, w.name)}`;
+        piece = `${widgetShort(w.name)}:${this.node.get(def, w.name)}`;
       }
       if (out.length > 0) {
         out += '  ';
@@ -97,7 +97,7 @@ export struct NodeCard {
       Text('●')
         .fontSize(15)
         .fontColor(this.pending.length > 0 ? this.accent : typeColor(port.type))
-      Text(port.name)
+      Text(portLabel(port.name))
         .fontSize(12)
         .fontColor(this.pending.length > 0 ? '#E6EBFF' : '#AEB9DA')
         .maxLines(1)
@@ -115,7 +115,7 @@ export struct NodeCard {
   @Builder
   outputRow(port: PortDef) {
     Row({ space: 6 }) {
-      Text(port.name)
+      Text(portLabel(port.name))
         .fontSize(12)
         .fontColor(this.pending === `${this.node.id}:${port.name}` ? '#FFFFFF' : '#AEB9DA')
         .maxLines(1)

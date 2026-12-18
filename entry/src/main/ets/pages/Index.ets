@@ -23,7 +23,9 @@ import { Engine } from '../model/Engine';
 import { ImageOps } from '../model/ImageOps';
 import { Store } from '../model/Store';
 import { Tts } from '../model/Tts';
-import { CARD_W, PORT_INSET, cardHeight, portOffset, typeColor } from '../model/Layout';
+import {
+  CARD_W, PORT_INSET, cardHeight, optionLabel, portLabel, portOffset, typeColor, widgetLabel
+} from '../model/Layout';
 import { NodeCard } from '../view/NodeCard';
 import {
   Flow, GraphEdge, GraphNode, NodeDef, PortDef, ResultItem, Settings, WidgetDef
@@ -115,7 +117,7 @@ struct Index {
     if (last !== undefined && last.nodes.length > 0) {
       this.applyFlow(last, false);
       this.flowName = '上次的画布';
-      this.status = `已恢复 ${last.nodes.length} 个节点`;
+      this.status = `已恢复 / Restored ${last.nodes.length} 个节点`;
       this.repairImages();
     } else {
       this.applyFlow(this.demoFlow(), false);
@@ -364,7 +366,7 @@ struct Index {
     this.touch();
     this.drawGraph();
     this.saveSoon();
-    this.status = `已连接 ${fromId}.${fromPort} → ${toId}.${toPort}`;
+      this.status = `已连接 / Linked ${fromId}·${portLabel(fromPort)} → ${toId}·${portLabel(toPort)}`;
   }
 
   private disconnect(toId: string, toPort: string): void {
@@ -379,13 +381,13 @@ struct Index {
     this.touch();
     this.drawGraph();
     this.saveSoon();
-    this.status = '已断开连线';
+      this.status = '已断开连线 / Disconnected';
   }
 
   private cancelPending(): void {
     this.pendingPort = '';
     this.wireActive = false;
-    this.status = '已取消连线';
+      this.status = '已取消连线 / Cancelled';
     this.drawGraph();
   }
 
@@ -411,7 +413,7 @@ struct Index {
       } else {
         this.pendingPort = key;
         this.wireActive = false;
-        this.status = `已选输出 ${id}.${port}：点一个输入端口，或直接拖到输入端口`;
+        this.status = `已选输出 / Output ${id}·${portLabel(port)}：点一个输入端口，或直接拖到输入端口`;
         this.drawGraph();
       }
       return;
@@ -438,7 +440,7 @@ struct Index {
     if (connected) {
       this.disconnect(id, port);
     } else {
-      this.status = '先点一个输出端口（右侧 ●），或直接从输出端口拖到这里';
+      this.status = '先点一个输出端口（右侧 ●），或直接从输出端口拖到这里 / Pick an output first';
     }
   }
 
@@ -454,7 +456,7 @@ struct Index {
     this.wireX = p[0];
     this.wireY = p[1];
     this.wireActive = true;
-    this.status = `从 ${id}.${port} 拖到目标输入端口…`;
+    this.status = `从 ${id}·${portLabel(port)} 拖到目标输入端口…`;
     this.drawGraph();
   }
 
@@ -896,21 +898,21 @@ struct Index {
    */
   private chipText(): string {
     if (!this.settings.useBackend) {
-      return '本地模式';
+      return '本地模式 / Local';
     }
     if (this.settings.backendHost.length === 0) {
-      return '后端未配置';
+      return '后端未配置 / Not set';
     }
     if (this.backendState === 'probing') {
-      return '后端检测中…';
+      return '后端检测中… / Checking';
     }
     if (this.backendState === 'ok') {
-      return `后端在线 · ${this.backend}`;
+      return `后端在线 / Online · ${this.backend}`;
     }
     if (this.backendState === 'fail') {
-      return '后端未连接';
+      return '后端未连接 / Offline';
     }
-    return '后端未检测';
+    return '后端未检测 / Untested';
   }
 
   private chipColor(): string {
@@ -928,21 +930,21 @@ struct Index {
 
   private backendStatusText(): string {
     if (!this.settings.useBackend) {
-      return '当前：本地渲染 · 离线可用（扩散/超分/图像描述等模型节点需要「后端渲染」）';
+      return '当前：本地渲染 / Current: Local · 离线可用（扩散/超分/图像描述等模型节点需要「后端渲染 / Backend」）';
     }
     if (this.settings.backendHost.length === 0) {
-      return '当前：后端渲染 · 还没填后端地址（填骁龙设备 IP + 端口 + Token，再点「测试连接」）';
+      return '当前：后端渲染 / Current: Backend · 还没填后端地址（填骁龙设备 IP + 端口 + Token，再点「测试连接 / Test」）';
     }
     if (this.backendState === 'probing') {
-      return '正在检测后端…';
+      return '正在检测后端… / Checking backend…';
     }
     if (this.backendState === 'ok') {
-      return `后端在线：${this.backend}`;
+      return `后端在线 / Online：${this.backend}`;
     }
     if (this.backendState === 'fail') {
-      return `后端未连接：${this.backendError}`;
+      return `后端未连接 / Offline：${this.backendError}`;
     }
-    return '当前：后端渲染 · 尚未检测（点「测试连接」）';
+    return '当前：后端渲染 / Current: Backend · 尚未检测（点「测试连接 / Test」）';
   }
 
   private async loadBackendFlows(): Promise<void> {
@@ -1083,7 +1085,7 @@ struct Index {
     this.showViewer = false;
     this.markAll('');
     this.rev++;
-    this.status = '开始运行…';
+    this.status = '开始运行… / Running…';
     try {
       if (this.settings.useBackend) {
         if (this.settings.backendHost.length === 0) {
@@ -1094,7 +1096,7 @@ struct Index {
           this.log(warn);
           promptAction.showToast({ message: '后端模式：画布里有本地/自定义节点，原版可能不识别（详见日志）', duration: 3500 });
         }
-        this.log('使用 Nightmare 后端渲染…');
+        this.log('后端渲染 / Backend（原版 Nightmare）…');
         await Backend.run(this.settings, this.currentFlow(), this.promptText(), this.negativeText(),
           (m: string) => {
             this.log(m);
@@ -1103,7 +1105,7 @@ struct Index {
             this.pushResult(item);
           });
       } else {
-        this.log('本地渲染（设备端像素管线）…');
+        this.log('本地渲染 / Local（设备端像素管线）…');
         await Engine.run(this.currentFlow(), getContext(this).filesDir,
           (m: string) => {
             this.log(m);
@@ -1118,9 +1120,9 @@ struct Index {
             }
           });
       }
-      this.log(this.results.length > 0 ? `完成，共 ${this.results.length} 张结果` : '完成，但没有输出节点');
+      this.log(this.results.length > 0 ? `完成 / Done · 共 ${this.results.length} 张结果` : '完成 / Done，但没有输出节点');
       if (this.results.length > 0) {
-        promptAction.showToast({ message: `完成，共 ${this.results.length} 张结果` });
+        promptAction.showToast({ message: `完成 / Done，共 ${this.results.length} 张结果` });
       }
     } catch (e) {
       this.log(`失败: ${(e as Error).message}`);
@@ -1150,7 +1152,7 @@ struct Index {
           .fontSize(22)
           .fontWeight(FontWeight.Bold)
           .fontColor('#FFFFFF')
-        Text(`非官方鸿蒙移植 · ${this.nodes.length} 节点`)
+        Text(`非官方鸿蒙移植 / Unofficial port · ${this.nodes.length} 节点`)
           .fontSize(11)
           .fontColor('#7E8AB8')
       }
@@ -1168,7 +1170,7 @@ struct Index {
 
       Blank()
 
-      Button(this.running ? '运行中…' : (this.settings.useBackend ? '▶ 后端运行' : '▶ 运行'))
+      Button(this.running ? '运行中… / Running' : (this.settings.useBackend ? '▶ 后端运行 / Run' : '▶ 运行 / Run'))
         .fontSize(14)
         .height(40)
         .padding({ left: 18, right: 18 })
@@ -1178,21 +1180,21 @@ struct Index {
         .onClick(() => {
           this.runFlow();
         })
-      Button('适应')
+      Button('适应 / Fit')
         .fontSize(13)
         .height(40)
         .backgroundColor('#1C2440')
         .onClick(() => {
           this.fitView();
         })
-      Button('保存')
+      Button('保存 / Save')
         .fontSize(13)
         .height(40)
         .backgroundColor('#1C2440')
         .onClick(() => {
           this.showFlows = true;
         })
-      Button(this.showPalette ? '收起节点' : '节点库')
+      Button(this.showPalette ? '收起 / Hide' : '节点库 / Nodes')
         .fontSize(13)
         .height(40)
         .backgroundColor('#1C2440')
@@ -1203,7 +1205,7 @@ struct Index {
             this.drawGraph();
           }, 80);
         })
-      Button('设置')
+      Button('设置 / Settings')
         .fontSize(13)
         .height(40)
         .backgroundColor('#1C2440')
@@ -1221,7 +1223,7 @@ struct Index {
   @Builder
   palettePanel() {
     Column({ space: 8 }) {
-      Text('节点库')
+      Text('节点库 / Nodes')
         .fontSize(13)
         .fontColor('#8A94B8')
         .width('100%')
@@ -1247,7 +1249,7 @@ struct Index {
                     Text(def.desc)
                       .fontSize(10)
                       .fontColor('#5F6B92')
-                      .maxLines(1)
+                      .maxLines(2)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
                   }
                   .alignItems(HorizontalAlign.Start)
@@ -1268,7 +1270,7 @@ struct Index {
       }
       .layoutWeight(1)
       .scrollBar(BarState.Off)
-          Text('◆ 需要「后端渲染」（骁龙设备上的原版 Nightmare）')
+          Text('◆ 需要「后端渲染 / Backend」（骁龙设备上的原版 Nightmare）')
         .fontSize(10)
         .fontColor('#4E5878')
         .width('100%')
@@ -1474,12 +1476,12 @@ struct Index {
 
   private hintText(): string {
     if (this.pendingPort.length > 0) {
-      return `连线中 ${this.pendingPort} → 点/拖到目标输入端口 · 点此处取消`;
+      return `连线中 / Linking ${this.pendingPort} → 点/拖到目标输入端口 · 点此处取消`;
     }
     if (this.running) {
-      return '正在运行…';
+      return '正在运行… / Running…';
     }
-    return '拖空白平移 · 双指缩放 · 点端口连线（也可从输出 ● 直接拖到输入 ●）· 点空白取消选择';
+    return '拖空白 平移 / Pan · 双指 缩放 / Zoom · 点或拖端口 连线 / Link · 点空白 取消 / Close';
   }
 
   // =======================================================================
@@ -1505,12 +1507,12 @@ struct Index {
           Text((Catalog.get(node.type) as NodeDef).desc)
             .fontSize(10)
             .fontColor('#66739C')
-            .maxLines(2)
+            .maxLines(3)
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
 
-        Button('删除')
+        Button('删除 / Delete')
           .fontSize(11)
           .height(30)
           .backgroundColor('#2A1730')
@@ -1524,16 +1526,17 @@ struct Index {
 
       if ((Catalog.get(node.type) as NodeDef).tier === 1 && !this.settings.useBackend) {
         Column({ space: 5 }) {
-          Text('◆ 这个节点需要 Nightmare 后端，当前是「本地渲染」')
+          Text('◆ 需要后端 / Needs backend — 当前是「本地渲染 / Local」')
             .fontSize(11)
             .fontColor('#FFC15C')
             .width('100%')
-          Text('扩散 / 超分 / 图像描述在平板上算不了：需要另一台骁龙设备跑原版 Nightmare，并在 设置 → 渲染方式 选「后端渲染」。')
+          Text('扩散 / 超分 / 图像描述在平板上算不了：需要另一台骁龙设备跑原版 Nightmare，并在 设置 → 渲染方式 选「后端渲染」。\n' +
+            'Diffusion, upscale and describe need Nightmare Mobile on a Snapdragon device (Backend mode).')
             .fontSize(10)
             .fontColor('#93A0C8')
             .lineHeight(15)
             .width('100%')
-          Button('去设置切到后端渲染')
+          Button('去设置 / Open Settings')
             .fontSize(11)
             .height(30)
             .backgroundColor('#1B2340')
@@ -1554,7 +1557,7 @@ struct Index {
             this.widgetEditor(node, Catalog.get(node.type) as NodeDef, w);
           }, (w: WidgetDef) => `${node.id}-${w.name}`)
           if ((Catalog.get(node.type) as NodeDef).widgets.length === 0) {
-            Text('这个节点没有可调参数')
+            Text('这个节点没有可调参数 / No parameters')
               .fontSize(12)
               .fontColor('#5F6B92')
               .width('100%')
@@ -1567,16 +1570,16 @@ struct Index {
       .scrollBar(BarState.Off)
 
       Row({ space: 8 }) {
-        Text(`节点 ${node.id}`)
+        Text(`节点 / Node ${node.id}`)
           .fontSize(10)
           .fontColor('#4E5878')
           .layoutWeight(1)
         if (node.runState === 'ok') {
-          Text('✓ 上次运行成功')
+          Text('✓ 上次运行成功 / OK')
             .fontSize(10)
             .fontColor('#2BD9A8')
         } else if (node.runState === 'err') {
-          Text('✗ 上次运行失败')
+          Text('✗ 上次运行失败 / Failed')
             .fontSize(10)
             .fontColor('#FF7A5C')
         } else if (node.runState === 'run') {
@@ -1598,7 +1601,7 @@ struct Index {
   sliderEditor(node: GraphNode, def: NodeDef, w: WidgetDef) {
     Column({ space: 2 }) {
       Row() {
-        Text(w.name)
+        Text(widgetLabel(w.name))
           .fontSize(13)
           .fontColor('#AEB9DA')
         Blank()
@@ -1642,7 +1645,7 @@ struct Index {
       this.sliderEditor(node, def, w);
     } else if (w.type === 'text') {
       Column({ space: 4 }) {
-        Text(w.name)
+        Text(widgetLabel(w.name))
           .fontSize(13)
           .fontColor('#AEB9DA')
         TextArea({ text: node.get(def, w.name), placeholder: w.hint })
@@ -1660,7 +1663,7 @@ struct Index {
       .padding({ top: 6, bottom: 6 })
     } else if (w.type === 'string') {
       Column({ space: 4 }) {
-        Text(w.name)
+        Text(widgetLabel(w.name))
           .fontSize(13)
           .fontColor('#AEB9DA')
         TextInput({ text: node.get(def, w.name), placeholder: w.hint })
@@ -1678,12 +1681,12 @@ struct Index {
       .padding({ top: 6, bottom: 6 })
     } else if (w.type === 'options') {
       Column({ space: 6 }) {
-        Text(w.name)
+        Text(widgetLabel(w.name))
           .fontSize(13)
           .fontColor('#AEB9DA')
         Flex({ wrap: FlexWrap.Wrap }) {
           ForEach(w.options, (opt: string) => {
-            Text(opt)
+            Text(optionLabel(w.name, opt))
               .fontSize(12)
               .fontColor(node.get(def, w.name) === opt ? '#0B0F1E' : '#B9C2DE')
               .backgroundColor(node.get(def, w.name) === opt ? this.accent() : '#1B2340')
@@ -1703,11 +1706,11 @@ struct Index {
       .padding({ top: 6, bottom: 6 })
     } else if (w.type === 'image') {
       Column({ space: 6 }) {
-        Text(w.name)
+        Text(widgetLabel(w.name))
           .fontSize(13)
           .fontColor('#AEB9DA')
         Row({ space: 8 }) {
-          Button(node.get(def, w.name).length > 0 ? '重新选图' : '从相册选图')
+          Button(node.get(def, w.name).length > 0 ? '重新选图 / Pick' : '从相册选图 / Pick')
             .fontSize(12)
             .height(38)
             .layoutWeight(1)
@@ -1715,7 +1718,7 @@ struct Index {
             .onClick(() => {
               this.pickImage(node);
             })
-          Button('示例图')
+          Button('示例图 / Demo')
             .fontSize(12)
             .height(38)
             .width(82)
@@ -1726,7 +1729,7 @@ struct Index {
             })
         }
         .width('100%')
-        Text(node.get(def, w.name).length > 0 ? '✓ 已导入到沙箱' : (w.hint.length > 0 ? w.hint : '未选择'))
+        Text(node.get(def, w.name).length > 0 ? '✓ 已导入沙箱 / Imported' : (w.hint.length > 0 ? w.hint : '未选择 / Not selected'))
           .fontSize(10)
           .fontColor('#4E5878')
           .width('100%')
@@ -1744,7 +1747,7 @@ struct Index {
   resultsStrip() {
     Column({ space: 4 }) {
       Row({ space: 8 }) {
-        Text('结果')
+        Text('结果 / Results')
           .fontSize(13)
           .fontColor('#8A94B8')
         Text(`${this.results.length}`)
@@ -1763,7 +1766,7 @@ struct Index {
 
       Row({ space: 12 }) {
         if (this.results.length === 0) {
-          Text('运行之后，输出节点的图片会出现在这里（点缩略图可放大 / 存相册）')
+          Text('运行之后，输出节点的图片会出现在这里（点缩略图可放大 / 存相册） / Results appear here after a run')
             .fontSize(12)
             .fontColor('#3C4563')
             .layoutWeight(1)
@@ -1831,12 +1834,12 @@ struct Index {
       Scroll() {
         Column({ space: 8 }) {
           Row() {
-            Text('设置')
+            Text('设置 / Settings')
               .fontSize(18)
               .fontWeight(FontWeight.Bold)
               .fontColor('#FFFFFF')
             Blank()
-            Text('关闭')
+            Text('关闭 / Close')
               .fontSize(13)
               .fontColor('#8A94B8')
               .padding({ left: 12, right: 4, top: 6, bottom: 6 })
@@ -1846,14 +1849,14 @@ struct Index {
           }
           .width('100%')
 
-          Text('渲染方式').fontSize(12).fontColor('#8A94B8').width('100%')
+          Text('渲染方式 / Render Mode').fontSize(12).fontColor('#8A94B8').width('100%')
           Row({ space: 8 }) {
             Column({ space: 3 }) {
-              Text('本地渲染')
+              Text('本地渲染 / Local')
                 .fontSize(13)
                 .fontWeight(this.settings.useBackend ? FontWeight.Normal : FontWeight.Medium)
                 .fontColor(this.settings.useBackend ? '#B9C2DE' : '#FFFFFF')
-              Text('离线可用 · 图像节点在平板本地算')
+              Text('离线可用 / Offline · 图像节点本地算')
                 .fontSize(10)
                 .fontColor('#7C88B4')
                 .maxLines(2)
@@ -1868,11 +1871,11 @@ struct Index {
               this.setMode(false);
             })
             Column({ space: 3 }) {
-              Text('后端渲染')
+              Text('后端渲染 / Backend')
                 .fontSize(13)
                 .fontWeight(this.settings.useBackend ? FontWeight.Medium : FontWeight.Normal)
                 .fontColor(this.settings.useBackend ? '#FFFFFF' : '#B9C2DE')
-              Text('需骁龙设备上的原版 Nightmare')
+              Text('需骁龙设备上的原版 Nightmare / Needs Nightmare on Snapdragon')
                 .fontSize(10)
                 .fontColor('#7C88B4')
                 .maxLines(2)
@@ -1895,12 +1898,12 @@ struct Index {
             .lineHeight(17)
             .width('100%')
 
-          Text('后端连接（只有「后端渲染」需要填；本地渲染不用管）')
+          Text('后端连接 / Backend（只有「后端渲染 / Backend」需要填；本地渲染不用管）')
             .fontSize(11)
             .fontColor('#66739C')
             .width('100%')
             .padding({ top: 4 })
-          Text('地址（骁龙设备 IP；也可直接粘贴 http://ip:端口，会自动拆分）').fontSize(10).fontColor('#66739C').width('100%')
+          Text('地址 / Host（骁龙设备 IP；也可直接粘贴 http://ip:端口，会自动拆分）').fontSize(10).fontColor('#66739C').width('100%')
           TextInput({ text: this.hostDraft, placeholder: '192.168.3.10' })
             .width('100%')
             .height(40)
@@ -1909,7 +1912,7 @@ struct Index {
             .onChange((v: string) => {
               this.hostDraft = v;
             })
-          Text('端口（原版 App：设置 → API 显示的端口；不是 8189）').fontSize(10).fontColor('#66739C').width('100%')
+          Text('端口 / Port（原版 App：设置 → API 显示的端口；不是 8189）').fontSize(10).fontColor('#66739C').width('100%')
           TextInput({ text: this.portDraft, placeholder: '8080' })
             .width('100%')
             .height(40)
@@ -1929,14 +1932,14 @@ struct Index {
             })
 
           Row({ space: 8 }) {
-            Button('测试连接')
+            Button('测试连接 / Test')
               .fontSize(12)
               .height(38)
               .backgroundColor('#1B2340')
               .onClick(() => {
                 this.probeBackend();
               })
-            Button('从后端载入画布')
+            Button('从后端载入画布 / Load flow')
               .fontSize(12)
               .height(38)
               .backgroundColor('#1B2340')
@@ -1947,7 +1950,7 @@ struct Index {
           .width('100%')
 
           Row({ space: 8 }) {
-            Button('后端接入说明：怎么拿 Token / 端口、怎么填、怎么排错 →')
+            Button('后端接入说明 / Backend Guide →')
               .fontSize(12)
               .height(38)
               .layoutWeight(1)
@@ -1956,10 +1959,10 @@ struct Index {
               .onClick(() => {
                 this.showBackendHelp = true;
               })
-            Button('清空')
+            Button('清空 / Clear')
               .fontSize(12)
               .height(38)
-              .width(58)
+              .width(78)
               .backgroundColor('#1B2340')
               .onClick(() => {
                 this.hostDraft = '';
@@ -1978,7 +1981,7 @@ struct Index {
           }
           .width('100%')
 
-          Text('主题色').fontSize(12).fontColor('#8A94B8').width('100%')
+          Text('主题色 / Accent').fontSize(12).fontColor('#8A94B8').width('100%')
           Row({ space: 10 }) {
             ForEach(Settings.accents, (c: string, i: number) => {
               Circle({ width: 30, height: 30 })
@@ -1997,9 +2000,9 @@ struct Index {
 
           Divider().color('#1C2440')
 
-          Text('画布').fontSize(12).fontColor('#8A94B8').width('100%')
+          Text('画布 / Canvas').fontSize(12).fontColor('#8A94B8').width('100%')
           Row({ space: 8 }) {
-            Button('清空画布')
+            Button('清空画布 / Clear')
               .fontSize(12)
               .height(38)
               .backgroundColor('#2A1730')
@@ -2010,7 +2013,7 @@ struct Index {
                 this.status = '画布已清空';
                 this.saveSoon();
               })
-            Button('示例画布')
+            Button('示例画布 / Demo')
               .fontSize(12)
               .height(38)
               .backgroundColor('#1B2340')
@@ -2029,15 +2032,15 @@ struct Index {
           }
           .width('100%')
 
-          Text('本地渲染（默认）：缩放/裁剪/调色等图像节点在平板上用纯 ArkTS 像素管线跑，离线可用；扩散/超分/图像描述等模型节点不可用。\n' +
-            '后端渲染（可选）：把画布 POST 到骁龙设备上原版 Nightmare 的 /run，由它的 NPU 引擎出图。')
+          Text('本地渲染（默认）/ Local (default)：缩放/裁剪/调色等图像节点在平板本地用纯 ArkTS 像素管线跑，离线可用；扩散/超分/图像描述等模型节点不可用。\n' +
+            '后端渲染（可选）/ Backend (optional)：把画布 POST 到骁龙设备上原版 Nightmare 的 /run，由它的 NPU 引擎出图。')
             .fontSize(10)
             .fontColor('#4E5878')
             .width('100%')
 
           Divider().color('#1C2440')
 
-          Text('关于 / 许可')
+          Text('关于 / 许可 · About / License')
             .fontSize(12)
             .fontColor('#8A94B8')
             .width('100%')
@@ -2045,20 +2048,23 @@ struct Index {
             '基于 Nightmare Mobile 1.6.369（作者 Abraham Paul Jaison）重写的 HarmonyOS 版本。\n' +
             '沿用上游 CC BY-NC 4.0 许可：可自由使用/修改/再分发，不得商用，再分发须保留署名与相同许可。\n' +
             '本移植不包含原版 APK、原生库或任何模型；后端模式使用的模型遵循各自许可。\n' +
-            '与上游作者无关、未经其审核；问题反馈请找本移植仓库（下方按钮），不要打扰上游作者。')
+            '与上游作者无关、未经其审核；问题反馈请找本移植仓库（下方按钮），不要打扰上游作者。\n' +
+            'Unofficial modified port of Nightmare Mobile 1.6.369 by Abraham Paul Jaison, licensed CC BY-NC 4.0 ' +
+            '(non-commercial; keep attribution and the same licence). Not affiliated with or endorsed by the upstream author. ' +
+            'No upstream APK, native libraries or models are included. Please report issues to this port, not upstream.')
             .fontSize(10)
             .fontColor('#7C88B4')
             .lineHeight(16)
             .width('100%')
           Row({ space: 8 }) {
-            Button('打开上游仓库')
+            Button('上游仓库 / Upstream')
               .fontSize(12)
               .height(34)
               .backgroundColor('#1B2340')
               .onClick(() => {
                 this.openUpstream();
               })
-            Button('本移植仓库')
+            Button('本移植仓库 / This port')
               .fontSize(12)
               .height(34)
               .backgroundColor('#1B2340')
@@ -2095,12 +2101,12 @@ struct Index {
       Scroll() {
         Column({ space: 10 }) {
           Row() {
-            Text('后端接入说明')
+            Text('后端接入说明 / Backend Guide')
               .fontSize(18)
               .fontWeight(FontWeight.Bold)
               .fontColor('#FFFFFF')
             Blank()
-            Text('关闭')
+            Text('关闭 / Close')
               .fontSize(13)
               .fontColor('#8A94B8')
               .padding({ left: 12, right: 4, top: 6, bottom: 6 })
@@ -2112,13 +2118,15 @@ struct Index {
 
           Text('默认是「本地渲染」：不用任何设置，纯离线跑缩放/裁剪/调色等图像节点（左上角显示「本地模式」）。\n' +
             '「后端渲染」是可选的进阶模式：把画布 POST 到另一台骁龙设备上运行的原版 Nightmare 的 HTTP API，' +
-            '这样才能用扩散/超分/图像描述等模型节点。不接后端时 App 仍可正常用本地节点。')
+            '这样才能用扩散/超分/图像描述等模型节点。不接后端时 App 仍可正常用本地节点。\n' +
+            'Local rendering is the default and works offline. Backend rendering is optional: it posts the canvas to the ' +
+            'original Nightmare app on a Snapdragon device, which is only needed for diffusion/upscale/describe nodes.')
             .fontSize(12)
             .fontColor('#C7D0EC')
             .lineHeight(19)
             .width('100%')
 
-          Text('① 在原版 App 里拿 Token 和端口')
+          Text('① 在原版 App 里拿 Token 和端口 / Get token & port')
             .fontSize(13)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.accent())
@@ -2130,7 +2138,7 @@ struct Index {
             .lineHeight(19)
             .width('100%')
 
-          Text('② 查后端设备的局域网 IP')
+          Text('② 查后端设备的局域网 IP / Find the backend LAN IP')
             .fontSize(13)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.accent())
@@ -2142,7 +2150,7 @@ struct Index {
             .lineHeight(19)
             .width('100%')
 
-          Text('③ 回到本页填写并测试')
+          Text('③ 回到本页填写并测试 / Fill in & test')
             .fontSize(13)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.accent())
@@ -2157,7 +2165,7 @@ struct Index {
             .lineHeight(19)
             .width('100%')
 
-          Text('④ 运行（重要）')
+          Text('④ 运行 / Run（重要）')
             .fontSize(13)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.accent())
@@ -2170,7 +2178,7 @@ struct Index {
             .lineHeight(19)
             .width('100%')
 
-          Text('⑤ 排错')
+          Text('⑤ 排错 / Troubleshooting')
             .fontSize(13)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.accent())
@@ -2184,7 +2192,7 @@ struct Index {
             .lineHeight(19)
             .width('100%')
 
-          Text('⑥ 没有骁龙设备？先验证链路')
+          Text('⑥ 没有骁龙设备？先验证链路 / No Snapdragon? Use the mock')
             .fontSize(13)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.accent())
@@ -2203,7 +2211,7 @@ struct Index {
             .width('100%')
 
           Row({ space: 8 }) {
-            Button('测试连接')
+            Button('测试连接 / Test')
               .fontSize(12)
               .height(36)
               .backgroundColor('#1B2340')
@@ -2212,14 +2220,14 @@ struct Index {
                 this.showSettings = true;
                 this.probeBackend();
               })
-            Button('打开本移植仓库')
+            Button('本移植仓库 / This port')
               .fontSize(12)
               .height(36)
               .backgroundColor('#1B2340')
               .onClick(() => {
                 this.openPortRepo();
               })
-            Button('关闭')
+            Button('关闭 / Close')
               .fontSize(12)
               .height(36)
               .backgroundColor('#1B2340')
@@ -2252,12 +2260,12 @@ struct Index {
       Scroll() {
         Column({ space: 8 }) {
           Row() {
-            Text('画布')
+            Text('画布 / Flows')
               .fontSize(18)
               .fontWeight(FontWeight.Bold)
               .fontColor('#FFFFFF')
             Blank()
-            Text('关闭')
+            Text('关闭 / Close')
               .fontSize(13)
               .fontColor('#8A94B8')
               .padding({ left: 12, right: 4, top: 6, bottom: 6 })
@@ -2277,7 +2285,7 @@ struct Index {
               .onChange((v: string) => {
                 this.saveNameDraft = v;
               })
-            Button('保存')
+            Button('保存 / Save')
               .fontSize(12)
               .height(38)
               .backgroundColor(this.accent())
@@ -2289,21 +2297,21 @@ struct Index {
           }
           .width('100%')
 
-          Text('本地画布').fontSize(11).fontColor('#66739C').width('100%')
+          Text('本地画布 / Local flows').fontSize(11).fontColor('#66739C').width('100%')
           ForEach(Store.listFlows(), (name: string) => {
             Row({ space: 8 }) {
               Text(name)
                 .fontSize(13)
                 .fontColor('#E2E7F8')
                 .layoutWeight(1)
-              Text('打开')
+              Text('打开 / Open')
                 .fontSize(12)
                 .fontColor(this.accent())
                 .padding({ left: 10, right: 10, top: 8, bottom: 8 })
                 .onClick(() => {
                   this.loadFlowByName(name);
                 })
-              Text('删除')
+              Text('删除 / Delete')
                 .fontSize(12)
                 .fontColor('#FF8A8A')
                 .padding({ left: 10, right: 4, top: 8, bottom: 8 })
@@ -2319,7 +2327,7 @@ struct Index {
           }, (name: string) => `${name}-${this.rev}`)
 
           if (this.showBackendFlows) {
-            Text('后端画布').fontSize(11).fontColor('#66739C').width('100%')
+            Text('后端画布 / Backend flows').fontSize(11).fontColor('#66739C').width('100%')
           }
           ForEach(this.showBackendFlows ? this.backendFlowIds : [], (id: string) => {
             Row() {
@@ -2327,7 +2335,7 @@ struct Index {
                 .fontSize(13)
                 .fontColor('#E2E7F8')
                 .layoutWeight(1)
-              Text('载入')
+              Text('载入 / Load')
                 .fontSize(12)
                 .fontColor('#2BD9A8')
                 .padding({ left: 10, right: 4, top: 8, bottom: 8 })
@@ -2341,7 +2349,7 @@ struct Index {
             .borderRadius(10)
           }, (id: string) => id)
 
-          Text('提示：画布会自动保存（last-flow.json）；这里的「保存」是另存一份命名画布。')
+          Text('提示：画布会自动保存（last-flow.json）；这里「保存」是另存一份命名画布。 / Flows autosave; Save stores a named copy.')
             .fontSize(10)
             .fontColor('#4E5878')
             .width('100%')
@@ -2367,7 +2375,7 @@ struct Index {
     Column({ space: 10 }) {
       Row({ space: 10 }) {
         Text(this.viewerIdx >= 0 && this.viewerIdx < this.results.length ?
-          this.results[this.viewerIdx].title : '结果')
+          this.results[this.viewerIdx].title : '结果 / Result')
           .fontSize(16)
           .fontColor('#FFFFFF')
         Text(this.viewerIdx >= 0 && this.viewerIdx < this.results.length ?
@@ -2385,7 +2393,7 @@ struct Index {
               promptAction.showToast({ message: '保存授权未成功' });
             }
           })
-        Button('关闭')
+        Button('关闭 / Close')
           .fontSize(13)
           .height(40)
           .backgroundColor('#1C2440')

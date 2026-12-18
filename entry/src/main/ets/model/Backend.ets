@@ -94,7 +94,7 @@ export class Backend {
     const app: string = v.getString('app', '?');
     const ver: string = v.getString('version', '?');
     const busy: boolean = v.getBool('busy', false);
-    return `${app} ${ver}${busy ? ' · 渲染中' : ' · 空闲'}`;
+    return `${app} ${ver}${busy ? ' · 渲染中 / Busy' : ' · 空闲 / Idle'}`;
   }
 
   /** GET /flows — ids of recipes and saved flows. */

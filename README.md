@@ -5,8 +5,8 @@
 节点画布应用，并且可以反过来驱动原版 Nightmare 的 NPU 引擎。
 
 - **本移植仓库**：<https://github.com/WenYang1108/unofficial-nightmare-mobile-harmonyos>
-- **可安装产物**：`release/Nightmare-1.6.369-hm4-harmony-arm64-signed.hap`（≈ 840 KB，debug 签名，`hdc install` 即可）
-- **当前版本**：**1.6.369-hm4**（2026-12-18）—— 交互/性能重构 + 后端接入指南 + 渲染模式口径统一
+- **可安装产物**：`release/Nightmare-1.6.369-hm5-harmony-arm64-signed.hap`（≈ 850 KB，debug 签名，`hdc install` 即可）
+- **当前版本**：**1.6.369-hm5**（2026-12-18）—— 交互/性能重构 + 后端接入指南 + 渲染模式口径统一 + **中英双语界面**
 - **已装设备**：HUAWEI MatePad Pro `MRDI-W10`（`<device-serial>`），入口 `com.abrah.nightmare`
 - **工程**：本目录（hvigor 6.26.8 / DevEco Studio 26.0 / SDK API 26）
 
@@ -104,6 +104,25 @@ UI（那是 JVM，不是 ELF 游戏引擎——和同机 ig5/Phigros 的 Unity �
   下面写明各自能做什么；后端连接区域标注「只有『后端渲染』需要填；本地渲染不用管」。
 - 顶栏状态徽标点击直接打开设置（以前是点了就探测后端，本地模式下会莫名其妙"连接失败"）。
 
+### 2.2 中英双语界面（hm5，中文 / English）
+
+按「**中文 / English**」的顺序，界面上的标签全部双语显示，英文不再是"孤零零的参数名"：
+
+| 位置 | 例子 |
+|---|---|
+| 顶栏 | `本地模式 / Local`、`▶ 运行 / Run`、`适应 / Fit`、`保存 / Save`、`收起 / Hide`、`设置 / Settings`；副标题 `非官方鸿蒙移植 / Unofficial port` |
+| 节点库 / 分类 | `图像 / Image`、`模型 / Model`、`工具 / Tools`、`输出 / Output`；节点标题 `缩放 / Resize`、`扩散采样 / Sampler`、`输出 / Output` …；含一行英文说明 |
+| 节点卡 | 标题双语、端口 `图像 / Image`、`文本 / Text`、`潜变量 / Latent`、`信息 / Info`；参数摘要用中文短名（`宽:512 高:512`、`亮度:0.5 对比度:0`） |
+| 参数面板 | `亮度 / Brightness`、`步数 / Steps`、`引导系数 / CFG`、`种子 / Seed`、`调度器 / Scheduler`、`重绘幅度 / Denoise`、`缩放倍率 / Scale` …；选项 `拉伸 / Stretch`、`等比 / Cover`、`水平 / Horizontal`、`欧拉 / Euler`、`DPM++`、`DDIM`、`LCM`、`中文 / Chinese`、`英文 / English`；提示行也是双语 |
+| 画布提示 / 结果栏 | `拖空白 平移 / Pan · 双指 缩放 / Zoom · 点或拖端口 连线 / Link · 点空白 取消 / Close`；`结果 / Results`、`节点 / Node n3`、`✓ 上次运行成功 / OK` |
+| 设置 / 助手 / 关于 | `渲染方式 / Render Mode`、`本地渲染 / Local`、`后端渲染 / Backend`、`测试连接 / Test`、`后端接入说明 / Backend Guide`、`主题色 / Accent`、`关于 / 许可 · About / License`；「关于」里另加了一段英文许可/非官方声明 |
+| 帮助面板 | 标题与各步骤标题双语，开头有英文摘要；正文保留中文（步骤本身已很长） |
+| 状态徽标 | `后端在线 / Online · nightmare 1.6.369 · 空闲 / Idle` 等（`Backend.info` 的 busy 文案也双语） |
+
+说明：`flow JSON` 里的节点 `type`、端口 `name`、widget `name`、option 的存储值**没有改**（仍是 `image.resize`、`image`、`brightness`…），
+只改显示层（`Catalog.ets` + `Layout.ets` 的 `widgetLabel / widgetShort / optionLabel / portLabel`），所以与原版互通的 flow 格式不受影响。
+日志流（底部日志栏）仍以中文为主，关键状态加了英文（如 `完成 / Done…`）。
+
 ## 3. v2 更新（2026-12-18，hm2）：修掉卡顿和「操作难用」
 
 v1 的问题不是算力，而是**交互状态根本没接上**，加上每帧整页重建。根因与修法：
@@ -125,13 +144,15 @@ v1 的问题不是算力，而是**交互状态根本没接上**，加上每帧�
 四次连续拖拽期间应用 CPU 峰值约 37%（单核计），空闲 0%，内存约 130 MB。截图见
 [docs/screenshots](docs/screenshots)（`10`–`14` 为 v2）。
 
-### 3.1 hm3 / hm4（后端接入说明 + 渲染模式口径）
+### 3.1 hm3 / hm4 / hm5（后端接入说明 + 渲染模式口径 + 双语界面）
 
 - **hm3**：新增 [docs/后端接入指南.md](docs/后端接入指南.md)、应用内「后端接入说明」、`tools/mock_backend.py`；
   地址框支持粘贴 `http://ip:port` 自动拆分、Token 去 `Bearer `、401/404/超时中文定位、「清空」按钮、混合画布警告。
 - **hm4**：统一「渲染方式」口径（见 §2.1）——顶栏不再默认喊「后端未连接」，而是显示真实模式；
   设置改「本地渲染 / 后端渲染」两张卡片；本地模式下选中模型节点有明确提示 + 一键去设置；
   启动时若已配后端地址会自动检测在线状态。
+- **hm5**：界面标签全面「中文 / English」双语（见 §2.2）：节点库、节点卡、端口、参数、选项、按钮、
+  顶栏状态、设置/帮助/关于、画布提示；flow 存储格式与逻辑不变。
 
 ## 4. 工程结构
 
@@ -246,6 +267,7 @@ Invoke-RestMethod -Uri "http://<骁龙设备IP>:<端口>/info" -Headers @{ Autho
 | 「渲染方式」两卡片 + 状态行（本地/后端未配置/在线） | ✅（hm4，对 mock） | 17、20、19 |
 | 本地模式下选中模型节点 → 检查器「需要后端」提示 + 「去设置」按钮 | ✅（hm4） | 18 |
 | 顶栏状态口径：本地模式（灰）/ 后端未配置 / 后端在线（绿） | ✅（hm4） | 00、20、19 |
+| 中英双语标签：节点/端口/参数/选项/按钮/设置/帮助/关于 | ✅（hm5） | 00、21、22、23、24 |
 | 后端模式：POST `/run` → SSE → 下载 2 张结果 | ✅（hm1 / hm3 两次对 mock 实测） | 05、16 |
 | 启动器名「Nightmare 鸿蒙版」、标题栏「非官方鸿蒙移植」 | ✅ | 08、00 |
 | 覆盖安装后恢复画布 / 自动保存 / 丢失示例图自愈 | ✅（hm2） | 实测 |

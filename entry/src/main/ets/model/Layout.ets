@@ -45,3 +45,103 @@ export function cardHeight(def: NodeDef): number {
   }
   return HEADER_H + rows * PORT_ROW + 10 + extra;
 }
+
+/** Bilingual label for a widget (Chinese / English) shown in the inspector. */
+export function widgetLabel(name: string): string {
+  switch (name) {
+    case 'prompt': return '提示词 / Prompt';
+    case 'negative': return '负向词 / Negative';
+    case 'path': return '图片 / Image';
+    case 'width': return '宽度 / Width';
+    case 'height': return '高度 / Height';
+    case 'mode': return '模式 / Mode';
+    case 'x': return '左边距 / X';
+    case 'y': return '上边距 / Y';
+    case 'pad': return '填充色 / Pad';
+    case 'angle': return '角度 / Angle';
+    case 'axis': return '轴向 / Axis';
+    case 'brightness': return '亮度 / Brightness';
+    case 'contrast': return '对比度 / Contrast';
+    case 'saturation': return '饱和度 / Saturation';
+    case 'alpha': return '混合度 / Alpha';
+    case 'model': return '模型 / Model';
+    case 'steps': return '步数 / Steps';
+    case 'cfg': return '引导系数 / CFG';
+    case 'seed': return '种子 / Seed';
+    case 'scheduler': return '调度器 / Scheduler';
+    case 'denoise': return '重绘幅度 / Denoise';
+    case 'scale': return '缩放倍率 / Scale';
+    case 'name': return '名称 / Name';
+    case 'language': return '语言 / Language';
+    case 'rate': return '语速 / Rate';
+    default: return name;
+  }
+}
+
+/** Short Chinese-only widget label used on the node card summary line. */
+export function widgetShort(name: string): string {
+  switch (name) {
+    case 'prompt': return '提示词';
+    case 'negative': return '负向词';
+    case 'path': return '图片';
+    case 'width': return '宽';
+    case 'height': return '高';
+    case 'mode': return '模式';
+    case 'x': return 'X';
+    case 'y': return 'Y';
+    case 'pad': return '填充';
+    case 'angle': return '角度';
+    case 'axis': return '轴向';
+    case 'brightness': return '亮度';
+    case 'contrast': return '对比度';
+    case 'saturation': return '饱和度';
+    case 'alpha': return '混合度';
+    case 'model': return '模型';
+    case 'steps': return '步数';
+    case 'cfg': return 'CFG';
+    case 'seed': return '种子';
+    case 'scheduler': return '调度';
+    case 'denoise': return '重绘';
+    case 'scale': return '倍率';
+    case 'name': return '名称';
+    case 'language': return '语言';
+    case 'rate': return '语速';
+    default: return name;
+  }
+}
+
+/** Bilingual label for an enum option (value stays as stored; only the label changes). */
+export function optionLabel(widget: string, value: string): string {
+  if (widget === 'mode') {
+    if (value === '拉伸') return '拉伸 / Stretch';
+    if (value === '等比') return '等比 / Cover';
+  } else if (widget === 'axis') {
+    if (value === '水平') return '水平 / Horizontal';
+    if (value === '垂直') return '垂直 / Vertical';
+    if (value === '双向') return '双向 / Both';
+  } else if (widget === 'language') {
+    if (value === '中文') return '中文 / Chinese';
+    if (value === 'English') return '英文 / English';
+  } else if (widget === 'angle') {
+    return `${value}°`;
+  } else if (widget === 'scheduler') {
+    if (value === 'euler') return '欧拉 / Euler';
+    if (value === 'dpm++') return 'DPM++';
+    if (value === 'ddim') return 'DDIM';
+    if (value === 'lcm') return 'LCM';
+  }
+  return value;
+}
+
+/** Bilingual label for a port (the port id stays as stored in the flow). */
+export function portLabel(name: string): string {
+  switch (name) {
+    case 'image': return '图像 / Image';
+    case 'text': return '文本 / Text';
+    case 'latent': return '潜变量 / Latent';
+    case 'info': return '信息 / Info';
+    case 'a': return '图像 A / Image A';
+    case 'b': return '图像 B / Image B';
+    default: return name;
+  }
+}
