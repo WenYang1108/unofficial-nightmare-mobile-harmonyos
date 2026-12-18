@@ -33,10 +33,10 @@ DevEco Studio → Project Structure → Signing Configs → 勾选 *Automaticall
 `build.ps1` 里改 `-appCertFile / -profileFile / -keystoreFile / -keyPwd / -keystorePwd / -keyAlias`
 （注意：新 profile 的 `bundle-name` 必须是 `com.abrah.nightmare`，否则安装/启动会被系统拒绝）。
 
-**方式 C：直接用 `release/` 里的 HAP**
+**方式 C：直接用本机 `out/` 里已签好的 HAP**
 
-`release/Nightmare-1.6.369-hm6-harmony-arm64-signed.hap` 已经签好；但 profile 绑定了本机的
-平板 UDID（不写进仓库），换设备需要按上面任意一种方式重新签发 profile 再签一次。
+本机 `out/entry-default-signed.hap` 已用这里的 profile 签好（**不要提交进仓库**：debug profile 内嵌设备 UDID）。
+换设备需要按上面任意一种方式重新签发 profile 再签一次。
 
 ## 注意
 
@@ -44,6 +44,5 @@ DevEco Studio → Project Structure → Signing Configs → 勾选 *Automaticall
   重新跑 `renew_profile.py` 即可，详见 [docs/签名与构建.md](../docs/签名与构建.md)。
 - 这套 debug 身份是公开的公共调试材料（不是私密密钥），但 profile 是你的账号签发的；
   不要把别的私有证书/账号信息提交进仓库。
-
 
 

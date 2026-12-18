@@ -5,8 +5,10 @@
 节点画布应用，并且可以反过来驱动原版 Nightmare 的 NPU 引擎。
 
 - **本移植仓库**：<https://github.com/WenYang1108/unofficial-nightmare-mobile-harmonyos>
-- **可安装产物**：`release/Nightmare-1.6.369-hm6-harmony-arm64-signed.hap`（≈ 855 KB，debug 签名，`hdc install` 即可）
-- **当前版本**：**1.6.369-hm6**（2026-12-18）—— 交互/性能重构 + 后端接入指南 + 渲染模式口径统一 + 中英双语 + **提示词节点说明**
+- **可安装产物**：本地构建 `out/entry-default-signed.hap`（≈ 855 KB，debug 签名，`hdc install` 即可）。
+  **签名 HAP 不入库**：debug profile 会内嵌签名设备的 UDID，见 [release/README.md](release/README.md)
+- **当前版本**：**1.6.369-hm7**（2026-12-18）—— **后端渲染保留** + 交互/性能重构 + 渲染模式口径统一 + 中英双语 +
+  提示词说明 + **仓库隐私清理**（序列号 / UDID / 签名 HAP 全部移出仓库与历史）
 - **已装设备**：HUAWEI MatePad Pro `MRDI-W10`（本机 USB 设备，入口 `com.abrah.nightmare`）；设备序列号**不写进仓库**——
   `run.ps1` 默认取 `hdc list targets` 的第一台，也可用 `$env:NM_HDC_TARGET='<serial>'` 指定
 - **工程**：本目录（hvigor 6.26.8 / DevEco Studio 26.0 / SDK API 26）
@@ -18,6 +20,11 @@
 > 再分发须保留署名与相同许可。本移植**不包含**原版 APK、原生库、模型、字体或美术资源；通过后端使用的模型与
 > 第三方组件遵循各自许可（见 [NOTICE.md](NOTICE.md)）。
 > **问题反馈请找本移植仓库，不要报给上游作者。** 感谢 Abraham Paul J 允许并支持这次移植。
+
+> **隐私 / 仓库约定（hm7）**：本仓库**不含**任何设备序列号、UDID、测试机局域网 IP 或签名 HAP。
+> debug 签名 profile 会内嵌设备 UDID，因此签名 HAP 只在本机构建（`out/`，已 gitignore）；
+> 设备标识曾出现在早期提交里，现已从**全部 git 历史**清除并强制推送（详见 [docs/移植报告.md](docs/移植报告.md) §13）。
+> `run.ps1` 不写死设备：默认取 `hdc list targets` 的第一台，或 `$env:NM_HDC_TARGET='<serial>'` 指定。
 
 ![画布 + 本地渲染 + 检查器](docs/screenshots/00-final.jpeg)
 
@@ -162,7 +169,7 @@ v1 的问题不是算力，而是**交互状态根本没接上**，加上每帧�
 四次连续拖拽期间应用 CPU 峰值约 37%（单核计），空闲 0%，内存约 130 MB。截图见
 [docs/screenshots](docs/screenshots)（`10`–`14` 为 v2）。
 
-### 3.1 hm3 / hm4 / hm5 / hm6（后端接入说明 + 渲染模式口径 + 双语界面 + 提示词说明）
+### 3.1 hm3–hm7（后端接入说明 + 渲染模式口径 + 双语界面 + 提示词说明 + 隐私清理）
 
 - **hm3**：新增 [docs/后端接入指南.md](docs/后端接入指南.md)、应用内「后端接入说明」、`tools/mock_backend.py`；
   地址框支持粘贴 `http://ip:port` 自动拆分、Token 去 `Bearer `、401/404/超时中文定位、「清空」按钮、混合画布警告。
@@ -173,6 +180,9 @@ v1 的问题不是算力，而是**交互状态根本没接上**，加上每帧�
   顶栏状态、设置/帮助/关于、画布提示；flow 存储格式与逻辑不变。
 - **hm6**：「AI 提示词 / Prompt」节点澄清（见 §2.3）：默认英文示例清空并迁移旧画布、中文示例占位、
   本地模式说明、字段改名「描述文字 / 不想要的内容」。
+- **hm7**：**恢复并保留后端渲染**（此前一次误删后端模式的改动已全部回滚：`渲染方式 / 后端连接 / 后端接入说明 /
+  后端节点 / mock 工具 / 指南` 都在）；同时做仓库隐私清理——设备序列号、UDID、测试机 IP 从工作树与**全部 git 历史**移除，
+  签名 HAP 不再入库（`release/` 只留说明），`run.ps1` 改为自动识别设备（`NM_HDC_TARGET` / `hdc list targets`）。
 
 ## 4. 工程结构
 
@@ -182,7 +192,7 @@ nightmare-harmony/
 ├── build-profile.json5             target/compatibleSdkVersion 26.0.0（不配 signingConfigs）
 ├── build.ps1                       一键构建 + 签名（hvigor 出 unsigned → 用 signing/ 自己签）
 ├── run.ps1                         安装 + 启动 + 截图（内置 hdc 端口回退；设备取 hdc list targets 第一台或 $env:NM_HDC_TARGET）
-├── release/                        已签名的可安装 HAP
+├── release/                        说明（签名 HAP 不入库：debug profile 内嵌设备 UDID）
 ├── signing/                        本地 debug 签名材料（不进 git，见 signing/README.md）
 ├── tools/renew_profile.py          profile 过期后重新签发（华为 AGC API）
 ├── tools/mock_backend.py           零依赖 mock 后端（验证后端模式链路，见后端接入指南 §8）
@@ -268,7 +278,7 @@ Invoke-RestMethod -Uri "http://<骁龙设备IP>:<端口>/info" -Headers @{ Autho
 
 | 验证项 | 结果 | 证据 |
 |---|---|---|
-| HAP 构建 / debug 签名 / `hdc install` / `verify-app` | ✅ | `release/*.hap` |
+| HAP 构建 / debug 签名 / `hdc install` / `verify-app` | ✅ | `out/entry-default-signed.hap`（本地，不入库） |
 | 启动、全屏横屏、深色 | ✅ | 00 |
 | 拖节点：节点跟手、连线跟随重画 | ✅（hm2） | 交互实测；`10`–`13` 场景 |
 | 平移画布：节点与线一起动 | ✅（hm2） | 实测 + CPU 采样（峰值 ~37%） |

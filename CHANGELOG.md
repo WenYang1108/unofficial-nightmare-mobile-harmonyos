@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.6.369-hm7 — 2026-12-18
+
+**后端渲染保留 + 仓库隐私清理**（此前一次「去掉后端」的误改已全部回滚；后端功能没有被删）。
+
+### 后端（保持 hm3–hm6 的全部能力）
+- 设置 → 渲染方式：`本地渲染 / Local`、`后端渲染 / Backend` 两卡片；`后端连接`（地址 / 端口 / API Token）、
+  `测试连接`、`从后端载入画布`、`后端接入说明 / Backend Guide`、`清空` 全部保留。
+- 节点库保留 `AI 提示词 / Prompt`、`文本编码 / Text Encode`、`扩散采样 / Sampler`、`超分 / Upscale`、`图像描述 / Describe`；
+  后端运行、混合画布警告、启动自动探测、状态徽标（本地模式 / 后端未配置 / 后端在线 / 后端未连接）均保留。
+- [docs/后端接入指南.md](docs/后端接入指南.md)、[tools/mock_backend.py](tools/mock_backend.py)、[docs/api-contract.md](docs/api-contract.md) 保留；
+  hm7 没有改动后端协议或 mock。
+- 回滚说明：期间做过一版 local-only（纯本地）试验并构建过一次试验包（未提交、未推送），已整体 `git restore` 回滚；
+  现在仓库与平板上的构建都是带后端的版本。
+
+### 隐私清理（工作树 + 全部 git 历史）
+- 设备序列号不再出现在 `run.ps1` / README / 移植报告；UDID 片段从文档移除；测试机局域网 IP 改为示例地址。
+- `run.ps1`：`$env:NM_HDC_TARGET` → 否则取 `hdc list targets` 第一台；启动时打印 `[device] …`，不再写死序列号。
+- **签名 HAP 不再入库**：debug profile 会内嵌签名设备的 UDID，且 profile 绑定签名机；`release/` 只留说明
+  （[release/README.md](release/README.md)），产物只在本机 `out/entry-default-signed.hap`（已 gitignore）。
+- 用 `git filter-branch` 重写全部提交并 **force-push** `main`；清理 `refs/original`、reflog 并 `gc --prune=now`。
+  校验：所有提交里设备序列号 0 处、UDID 0 处、`*.hap` 对象 0 个。
+- 版本号 `1.6.369-hm7`。
+
+### 验证（恢复构建后，真机）
+- 顶栏 `本地模式 / Local`；设置页 `渲染方式 / 后端连接 / 后端接入说明` 全部在；节点库含 `AI 提示词` 与模型节点。
+- 本地 4 节点画布（输入图片→缩放→调色→输出）运行成功：1 张 512×512 结果（`docs/screenshots/00-final.jpeg`）。
+
 ## 1.6.369-hm6 — 2026-12-18
 
 澄清「AI 提示词 / Prompt」节点（回应「提示词是什么玩意？正向提示词框为什么是一串英文？」）：
@@ -147,4 +174,3 @@
 - 原生 ArkTS 节点画布（18 节点）、纯 ArkTS 像素管线（10 种图像操作）、原版 HTTP/SSE 后端桥、flow 导入导出、本地持久化、结果查看/存相册、离线 TTS。
 - 解决签名：DevEco 自动签名证书过期 → 用华为 AGC API 重新签发 debug profile（`tools/renew_profile.py`），两步构建（`build.ps1`）。
 - 真机验证：本地管线、结果查看器、相册保存、后端模式（mock）。
-
