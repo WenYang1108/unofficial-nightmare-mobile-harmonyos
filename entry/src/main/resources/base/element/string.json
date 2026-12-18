@@ -1,0 +1,7 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "Nightmare 鸿蒙版（非官方移植）：节点画布 + 设备端像素管线 + 后端桥" },
+    { "name": "EntryAbility_desc", "value": "Nightmare 鸿蒙版 — 非官方 HarmonyOS 移植" },
+    { "name": "EntryAbility_label", "value": "Nightmare 鸿蒙版" }
+  ]
+}

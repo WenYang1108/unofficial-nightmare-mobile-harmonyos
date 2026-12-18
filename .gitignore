@@ -1,0 +1,19 @@
+/node_modules
+/oh_modules
+/local.properties
+/.idea
+**/build
+/.hvigor
+.cxx
+/.clangd
+/.clang-format
+/.clang-tidy
+**/.test
+/.appanalyzer
+# Nightmare HarmonyOS port
+**/oh_modules
+/out
+build-*.log
+# local debug signing material (see signing/README.md)
+/signing/*
+!/signing/README.md

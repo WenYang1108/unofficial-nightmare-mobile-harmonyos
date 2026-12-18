@@ -1,22 +1,224 @@
-# Unofficial Nightmare-Mobile for HarmonyOS
+# Nightmare for HarmonyOS（Nightmare 鸿蒙版）
 
-An **unofficial, free, non-commercial** port of [nightmare-mobile](https://github.com/AbrahamPaulJ/nightmare-mobile) to HarmonyOS, originally created by **AbrahamPaulJ**.
+把 `H:\nightmare-1.6.369.apk`（Android · `com.abrah.nightmare` · Kotlin/Compose + 骁龙 NPU 本地出图）
+搬成**原生鸿蒙 HAP**：一版能装、能跑、能在 MatePad Pro（HarmonyOS 26 / API 26）上真正处理图片的
+节点画布应用，并且可以反过来驱动原版 Nightmare 的 NPU 引擎。
 
-> **Disclaimer / 非官方声明**
-> This is an unofficial community port and is NOT affiliated with or endorsed as an official release by the original author.
-> Please report issues/bugs found in this HarmonyOS port **here in this repository**, not to the original repository.
+- **本移植仓库**：<https://github.com/WenYang1108/unofficial-nightmare-mobile-harmonyos>
+- **可安装产物**：`release/Nightmare-1.6.369-hm2-harmony-arm64-signed.hap`（≈ 785 KB，debug 签名，`hdc install` 即可）
+- **当前版本**：**1.6.369-hm2**（2026-12-18）—— 交互/性能重构版
+- **已装设备**：HUAWEI MatePad Pro `MRDI-W10`（`<device-serial>`），入口 `com.abrah.nightmare`
+- **工程**：本目录（hvigor 6.26.8 / DevEco Studio 26.0 / SDK API 26）
 
-## Credits & License
+> **非官方移植 · 非商业 · CC BY-NC 4.0**
+> 本工程是 [Nightmare Mobile](https://github.com/AbrahamPaulJ/nightmare-mobile)（作者 **Abraham Paul Jaison**）的
+> **非官方、修改过的鸿蒙移植版（unofficial modified port）**，与上游作者无关、未经其审核或背书。
+> 移植代码沿用上游的 **CC BY-NC 4.0** 许可（全文见 [LICENSE.md](LICENSE.md)）：可自由使用/修改/再分发，**不得商用**，
+> 再分发须保留署名与相同许可。本移植**不包含**原版 APK、原生库、模型、字体或美术资源；通过后端使用的模型与
+> 第三方组件遵循各自许可（见 [NOTICE.md](NOTICE.md)）。
+> **问题反馈请找本移植仓库，不要报给上游作者。** 感谢 Abraham Paul J 允许并支持这次移植。
 
-- Original project: [AbrahamPaulJ/nightmare-mobile](https://github.com/AbrahamPaulJ/nightmare-mobile)
-- Original author: AbrahamPaulJ
-- This port is a modified version licensed under **CC BY-NC 4.0** (Attribution-NonCommercial 4.0 International): https://creativecommons.org/licenses/by-nc/4.0/
-- **Non-commercial only**: This project is completely free and must not be used for commercial purposes.
+![画布 + 本地渲染 + 检查器](docs/screenshots/00-final.jpeg)
 
-## Third-Party Models & Components
+---
 
-Models and third-party components used in the original project remain under their own respective licenses. Please check the original project's `NOTICE` and credit lists before using or distributing any specific model weights. Some models may have non-commercial or additional terms.
+## 1. 先说结论：为什么不是「把 APK 换个皮」
 
-## Status
+原版不是 Unity/React Native 那类「一个引擎 + 资源包」的壳，而是：
 
-Work in progress. Porting is done in spare time (mainly weekends).
+| 层 | 原版实现 | 能直接搬到鸿蒙吗 |
+|---|---|---|
+| UI | Jetpack Compose（Kotlin，~5.1 万类） | ❌ ArkTS 没有 Compose，UI 必须重写 |
+| 业务逻辑 | Kotlin（节点图、flow JSON、HTTP 服务、插件宿主） | ❌ JVM 字节码，鸿蒙上没有 ART 兼容层 |
+| 出图/模型 | `libstable_diffusion_core.so`、`libonnxruntime.so`、`libggml-htp-*.so`、`libnmqnn.so` … 全部 **bionic + Qualcomm QNN/Hexagon** | ❌ 绑死骁龙 NPU；MatePad 是麒麟，指令集/驱动/加速器完全不同 |
+| 语音合成 | ACE / YuE 的 ggml HTP 库 | ❌ 同上 |
+| 翻译 | `libfoxlet.so`（Firefox Translations + ONNX） | ❌ bionic 原生库 |
+| JS 插件 | `libnmjs.so`（QuickJS 级 JS 运行时）+ `assets/plugins/*/node.json` | ❌ 原生；且鸿蒙不能用 Android 的 .so |
+| 模型文件 | HuggingFace / Civitai 上几十个 QNN、GGUF、safetensors 模型 | ⚠️ 大多只能在骁龙 HTP 上跑 |
+
+所以「重新编译成 HAP」这条路不存在；自己写一个 bionic→musl 兼容层也救不了 Kotlin/Compose
+UI（那是 JVM，不是 ELF 游戏引擎——和同机 ig5/Phigros 的 Unity 移植是两码事）。
+**完整功能移植 = 重写 UI + 用鸿蒙 NDK 重编 onnxruntime/扩散引擎 + 为麒麟 NPU 重训/重编模型**，
+不是一次会话能交付的东西。
+
+## 2. 那这个「鸿蒙版」到底做了什么
+
+选了**客户端 + 后端桥**的路线，把原版拆成两半：
+
+1. **画布/工作流（原版的核心交互）在鸿蒙上原生重写** —— 节点图、连线、参数、运行、结果、
+   保存/载入、flow 文件格式，全部 ArkTS 原生实现，`format 2` 的 flow JSON 和原版互通；
+2. **真正需要算力的节点走原版后端** —— 原版 App 自带一个 HTTP/SSE API（`/info`、`/models`、
+   `/flows`、`/flows/<id>`、`/run`、`/results/<id>/<file>`，`Authorization: Bearer <token>`，
+   见 [docs/api-contract.md](docs/api-contract.md)）。鸿蒙版可以把整张画布 POST 过去，让骁龙
+   设备上的 Nightmare 出图，然后把结果图拉回来显示、存相册；
+3. **不依赖后端的节点在平板上本地算** —— 纯 ArkTS 像素管线（解码 → RGBA → 变换 → 编码），
+   没有 NDK、没有原生库，离线可用。
+
+于是它同时是「一个能用的鸿蒙图像工作流 App」和「原版 Nightmare 的鸿蒙遥控器」。
+
+### 功能清单
+
+**本地节点（tier 0，纯 ArkTS，离线）**
+
+| 节点 | 说明 |
+|---|---|
+| 输入图片 | 相册选图（PhotoViewPicker）/ 内置示例图，导入沙箱 `files/inputs/`（跨更新保留） |
+| 提示词 | 正向 / 负向提示词 |
+| 图像信息 | 输出尺寸文本 |
+| 缩放 | 拉伸 / 等比（center-crop）双线性缩放 |
+| 裁剪 / 适配画布 | 像素矩形裁剪；等比 letterbox + 填充色 |
+| 旋转 / 翻转 | 90/180/270；水平/垂直/双向 |
+| 灰度 / 反相 / 调色 | 亮度、对比度、饱和度 |
+| 混合 | 双图 alpha 混合（尺寸不同自动对齐） |
+| 语音朗读 | 系统离线 TTS（Core Speech Kit），读提示词/文本 |
+| 输出 | 进结果栏，落盘 PNG，可一键存系统相册 |
+
+**后端节点（tier 1，需要 Nightmare 后端）**
+
+| 节点 | 说明 |
+|---|---|
+| 文本编码 / 扩散采样 / 超分 / 图像描述 | 参数与原版 sampler 对齐（model/seed/steps/cfg/scheduler/width/height/denoise），整体交给后端 `/run` |
+
+## 3. v2 更新（2026-12-18，hm2）：修掉卡顿和「操作难用」
+
+v1 的问题不是算力，而是**交互状态根本没接上**，加上每帧整页重建。根因与修法：
+
+| v1 的问题 | 根因 | v2 修法 |
+|---|---|---|
+| 拖节点没反应/很卡 | 拖拽只改了 `node.x/y` 再 `rev++`，而 `rev` 从未被 UI 读取 → 不是响应式；只有个别 `@State` 变化时页面才"顺便"刷新 | 节点改成 `@Observed` + 独立 `NodeCard` 组件（`@ObjectLink`）：拖拽只重绘被拖的那张卡；线由 Canvas 立即重画 |
+| 平移/缩放时线留在原地、节点乱跑 | `panX/panY/zoom` 变了但 `drawGraph()` 没被调用（`@Watch` 根本没挂） | 平移/缩放/拖节点的手势回调里**直接** `drawGraph()`；缩放以视口中心为锚点 |
+| 点端口连不上线 | 端口圆点贴在卡片边缘、命中区只有一个字形大小；点偏一点就点到画布 → 反而取消选中 | 端口行整行可点（整半张卡片宽 × 28vp 高）；支持**点击输出→点击输入**和**从输出直接拖到输入**两种连线；拖线时有虚线预览与高亮；拖到空白自动取消 |
+| 连线/加节点后画面不更新 | 改的是普通数组/Map，没有触发重绘 | 节点/连线用 `@State` 数组整体替换；选中高亮、连线高亮走同一套重绘 |
+| 动一下卡一下 | 画布每帧画 ~1000 个网格点 + 每张卡带阴影 + 每帧整页 rebuild | 网格改 ~40 条线；去掉卡片阴影；平移/拖拽不再整页 rebuild |
+| 画面太小、字太小、按钮难点 | 9–12vp 字号、210vp 卡片、无缩放按钮 | 卡片 236vp、字号 11–14vp、顶部按钮 40 高；画布右下角 `＋ / － / ⤢`；顶栏「适应」；「收起节点」腾出画布 |
+| 选中节点才弹检查器，遮挡画布 | 固定 290 宽侧栏，选中才出现 | 保留侧栏，但选中才出现、点空白收起；参数滑杆/选项/输入框都放大；节点卡上带 `✕` 直接删 |
+| 运行反馈弱 | 只有底部一行状态 | 节点边框按运行状态变色（黄=运行中、绿=成功、红=失败）；失败弹 toast + 日志；结果出来也弹 toast；日志栏显示最近 3 行 |
+| 重装后示例图丢失导致「输入图片」报错 | 图片存在 cache 目录、被清理；`createImageSource` 失败后 `finally` 又访问 `src.release` 直接抛异常 | 图片输入改存 `files/inputs/`（跨更新保留）；启动时自动修复丢失的示例图；解码失败给出明确报错；`release` 加保护 |
+| 保存依赖手动 | 只在运行/退出时写盘 | 任何图变更、参数调节、拖拽结束、连线、缩放/平移后 700ms 防抖自动保存 `last-flow.json` |
+
+实测（真机）：拖节点、平移、缩放、点/拖连线、加节点、删节点、调滑杆、运行、收起节点、适应、设置全部跑通；
+四次连续拖拽期间应用 CPU 峰值约 37%（单核计），空闲 0%，内存约 130 MB。截图见
+[docs/screenshots](docs/screenshots)（`10`–`14` 为 v2）。
+
+## 4. 工程结构
+
+```
+nightmare-harmony/
+├── AppScope/app.json5              bundleName com.abrah.nightmare
+├── build-profile.json5             target/compatibleSdkVersion 26.0.0（不配 signingConfigs）
+├── build.ps1                       一键构建 + 签名（hvigor 出 unsigned → 用 signing/ 自己签）
+├── run.ps1                         安装 + 启动 + 截图（内置 hdc 端口回退）
+├── release/                        已签名的可安装 HAP
+├── signing/                        本地 debug 签名材料（不进 git，见 signing/README.md）
+├── tools/renew_profile.py          profile 过期后重新签发（华为 AGC API）
+├── entry/src/main/ets/
+│   ├── entryability/EntryAbility.ets   全屏 + 横屏 + 深色
+│   ├── pages/Index.ets                 画布页（视口、手势、连线、检查器、结果栏、弹层）
+│   ├── view/NodeCard.ets               @Observed/@ObjectLink 节点卡（拖拽/端口/运行态）
+│   └── model/
+│       ├── Types.ets               节点/端口/flow/结果/设置数据模型
+│       ├── Catalog.ets             18 个节点的定义（端口、widget、tier）
+│       ├── Layout.ets              卡片/端口几何、连线锚点、配色
+│       ├── Engine.ets              拓扑排序执行器 + 本地节点实现
+│       ├── ImageOps.ets            纯 ArkTS 像素引擎（缩放/裁剪/旋转/调色/混合/编解码）
+│       ├── Backend.ets             原版 HTTP/SSE API 客户端 + flow 导入导出
+│       ├── Store.ets               flow / 设置持久化（沙箱 JSON）
+│       ├── Json.ets                手写 JSON 解析（ArkTS 禁 any/索引访问）
+│       └── Tts.ets                 Core Speech Kit 离线语音
+├── docs/
+│   ├── 移植报告.md                   APK 解剖 + 路线评估 + v2 重构 + 许可
+│   ├── api-contract.md             原版 HTTP API / flow 格式 / 节点清单（逆向笔记）
+│   ├── ohos-arkts-api.md           本机 SDK 的 ArkTS API 速查
+│   └── screenshots/                真机截图
+├── CHANGELOG.md
+├── LICENSE.md                      CC BY-NC 4.0 全文（继承自上游）
+└── NOTICE.md                       署名 / 修改声明 / 非官方声明 / 模型与第三方许可
+```
+
+## 5. 构建 / 安装
+
+前置：DevEco Studio 26（SDK API 26）在 `C:\Program Files\Huawei\DevEco Studio`；`signing/` 里有有效的
+`com_abrah_nightmare.p7b` + 配套 `xiaobai.p12` / `xiaobai-cert.cer`（见 [signing/README.md](signing/README.md)）。
+
+```powershell
+# 构建（hvigor 出 unsigned HAP，再用 signing/ 签成 out\entry-default-signed.hap）
+powershell -File H:\DSH\deepseek\nightmare-harmony\build.ps1
+
+# 安装 + 启动 + 抓 hilog + 截图（设备序列号写死在 run.ps1 里，按需改）
+powershell -File H:\DSH\deepseek\nightmare-harmony\run.ps1 -WaitSec 6
+```
+
+> 本机 `hdc` 默认端口 8710 落在 Windows 保留端口段（8692–8791）里，server 会
+> `uv_tcp_bind permission denied`；`run.ps1` 已自动改用 `OHOS_HDC_SERVER_PORT=33017` 并在需要时拉起
+> server。手工执行时先 `$env:OHOS_HDC_SERVER_PORT='33017'; hdc start` 即可。
+
+构建分两步（见 [docs/签名与构建.md](docs/签名与构建.md)）：
+
+1. `hvigor assembleHap` 编译 ArkTS、打包（`build-profile.json5` 里**不配 signingConfig**，
+   否则 hvigor 会拿过期的 DevEco 证书去签、直接报证书过期/包名不匹配）；
+2. `build.ps1` 再用 SDK 自带的 `hap-sign-tool.jar` + `signing/` 下的 debug 身份签一次。
+
+签名身份有效期到 **2027-12-12**，绑定 bundle `com.abrah.nightmare` 和这台平板的 UDID。
+过期后跑 `python tools/renew_profile.py --bundle com.abrah.nightmare --state-dir <hap_installer 状态目录> --out signing/com_abrah_nightmare.p7b` 续签即可。
+
+## 6. 对接原版 Nightmare 后端
+
+在平板上的 Nightmare（或任何跑着 Nightmare 的骁龙设备）里打开 **设置 → API**，拿到 token；
+在鸿蒙版 **设置** 里填 `地址 / 端口 / API Token`，打开「后端渲染模式」→ 顶部按钮变成「▶ 后端运行」。
+
+鸿蒙版会：
+
+1. `POST /run`，body 是 `{ "flow": "", "graph": "<format 2 flow JSON>", "prompt": "...", "negative": "...", "stream": false }`；
+2. 解析返回的 `text/event-stream`：`start` / `warnings` / `results` / `failed` / `done`；
+3. 对 `results` 里每个 `{url,w,h,kind,node}` 下载 `GET /results/<runId>/<file>`（带 Bearer token），
+   解码成 PixelMap 进结果栏。
+
+另外「从后端载入画布」会 `GET /flows` + `GET /flows/<id>`，把原版手机上的 flow 直接拉进鸿蒙画布
+（节点位置、widget、连线都会还原）。
+
+## 7. 验证记录（真机）
+
+| 验证项 | 结果 | 证据 |
+|---|---|---|
+| HAP 构建 / debug 签名 / `hdc install` / `verify-app` | ✅ | `release/*.hap` |
+| 启动、全屏横屏、深色 | ✅ | 00 |
+| 拖节点：节点跟手、连线跟随重画 | ✅（hm2） | 交互实测；`10`–`13` 场景 |
+| 平移画布：节点与线一起动 | ✅（hm2） | 实测 + CPU 采样（峰值 ~37%） |
+| 缩放：`＋/－/双指`、适应画布、收起节点 | ✅（hm2） | 13 |
+| 点击端口连线（输出→输入）与断开 | ✅（hm2） | 10、11 |
+| 从输出端口拖到输入端口连线 | ✅（hm2） | 11 |
+| 加节点 / 选节点 / 删节点（卡上 `✕` 与检查器「删除」） | ✅（hm2） | 实测 |
+| 检查器滑杆实时改参数、节点摘要同步、运行结果变化 | ✅（hm2：brightness 0→0.5，输出变亮） | 12 |
+| 本地管线：示例图 → 512² → 调色 → 反相 → 输出 | ✅（hm2） | 00、12 |
+| 结果查看器 / 存相册（SaveButton 安全控件 + 系统授权） | ✅ | 02、03 |
+| 设置面板 / 主题色 / 后端配置 / 关于与两个仓库按钮 | ✅（hm2） | 06、14 |
+| 后端模式：POST `/run` → SSE → 下载 2 张结果 | ✅（hm1 实测，hm2 未改该路径） | 05 |
+| 启动器名「Nightmare 鸿蒙版」、标题栏「非官方鸿蒙移植」 | ✅ | 08、00 |
+| 覆盖安装后恢复画布 / 自动保存 / 丢失示例图自愈 | ✅（hm2） | 实测 |
+| 相册选图（系统选择器） | ⚠️ 代码按 API 26 契约实现，未自动化点过系统选择器 | — |
+| 系统离线 TTS | ⚠️ 代码路径已接 Core Speech Kit，未自动化听音 | — |
+
+## 8. 已知限制 / 后续
+
+- **本地节点只做图像类**：扩散/超分/LLM 仍只能在原版后端（骁龙 NPU）上跑——这是硬件决定的。
+  纯鸿蒙本地出图的路线见 [docs/移植报告.md](docs/移植报告.md) §6。
+- 像素管线是 ArkTS 循环，大图（>2048 长边）会自动降采样；极端大图/多节点串联仍偏慢，后续可迁到
+  NAPI/C++ 或 `PixelMap.applyScale` 等原生路径。
+- 节点数为几十个时仍可，但连线命中与画布重绘是 O(节点数+连线数)，超大画布未做空间索引。
+- 后端模式尚未对真实 Nightmare 手机做端到端（只对着按契约写的 mock 后端验证过）。
+- 相册选图 / TTS 需要真机手动点一下确认（系统选择器与离线音色）。
+
+## 9. 许可与参考
+
+- [LICENSE.md](LICENSE.md) —— CC BY-NC 4.0 全文（继承自上游）
+- [NOTICE.md](NOTICE.md) —— 上游署名、本移植的修改说明、非官方/非商业声明、模型与第三方许可
+- [CHANGELOG.md](CHANGELOG.md) —— 版本变更
+- 上游 Nightmare Mobile：<https://github.com/AbrahamPaulJ/nightmare-mobile> ·
+  [用户手册](https://abrahampaulj.github.io/nightmare-mobile/) ·
+  [credits](https://abrahampaulj.github.io/nightmare-mobile/credits/) ·
+  [NOTICE](https://github.com/AbrahamPaulJ/nightmare-mobile/blob/main/NOTICE)
+- 本移植仓库：<https://github.com/WenYang1108/unofficial-nightmare-mobile-harmonyos>
+- [docs/移植报告.md](docs/移植报告.md) —— APK 解剖、路线评估、v2 重构、许可
+- [docs/api-contract.md](docs/api-contract.md) —— 原版 HTTP API / flow 格式 / 节点目录（从 dex 逆出来的）
+- [docs/签名与构建.md](docs/签名与构建.md) —— 为什么两步签名、证书过期怎么续
+- 同机 ig5（Phigros/Unity）移植工程：`H:\DSH\deepseek\ig5phigros`（bionic 兼容层；本项目没走那条路，原因见移植报告）
